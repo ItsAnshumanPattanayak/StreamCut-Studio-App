@@ -1,8 +1,0 @@
-INFO:     127.0.0.1:59859 - "GET /api/health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54199 - "GET /api/media HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54201 - "GET /api/media HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54198 - "GET /api/health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54204 - "GET /api/health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:59512 - "POST /api/metadata HTTP/1.1" 200 OK
-INFO:     127.0.0.1:56038 - "POST /api/render HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50631 - "GET /api/jobs/a7e78a3371d7/events HTTP/1.1" 200 OK
