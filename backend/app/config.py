@@ -24,6 +24,15 @@ class Settings(BaseSettings):
     whisper_model_size: str = "base"
     whisper_device: str = "auto"
 
+    # Keys remain in the backend environment, never in persisted analysis jobs.
+    gemini_analysis_model: str = "gemini-3.5-flash-lite"
+    ollama_vision_model: str = "llava:7b"
+    analysis_chunk_seconds: int = 120
+    analysis_frames_per_chunk: int = 8
+    analysis_max_hours: int = 12
+    ai_request_timeout: int = 180
+    max_source_upload_mb: int = 20480
+
     prefer_nvenc: bool = True
     max_upload_mb: int = 500
     host: str = "127.0.0.1"
@@ -33,9 +42,13 @@ class Settings(BaseSettings):
     downloads_dir: Path = STORAGE_DIR / "downloads"
     outputs_dir: Path = STORAGE_DIR / "outputs"
     temp_dir: Path = STORAGE_DIR / "temp"
+    sources_dir: Path = STORAGE_DIR / "sources"
+    analysis_cache_dir: Path = STORAGE_DIR / "analysis_cache"
+    export_queue_dir: Path = STORAGE_DIR / "export_queue"
 
     def ensure_dirs(self) -> None:
-        for path in (self.uploads_dir, self.downloads_dir, self.outputs_dir, self.temp_dir):
+        for path in (self.uploads_dir, self.downloads_dir, self.outputs_dir, self.temp_dir,
+                     self.sources_dir, self.analysis_cache_dir, self.export_queue_dir):
             path.mkdir(parents=True, exist_ok=True)
 
 

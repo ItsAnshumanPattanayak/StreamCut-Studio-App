@@ -193,10 +193,15 @@ def build_vertical_ffmpeg_command(
 
     # 6. Audio trim + loudness normalization
     if has_audio:
+        audio_filters = ""
+        if req.audio_config.volume_boost_db:
+            audio_filters += f",volume={req.audio_config.volume_boost_db}dB"
+        if req.audio_config.normalize_loudnorm:
+            audio_filters += f",loudnorm=I={req.audio_config.target_lufs}:TP=-1.5:LRA=11"
         filter_parts.append(
             f"[0:a]atrim=start={trim_start_rel:.3f}:end={trim_end_rel:.3f},asetpts=PTS-STARTPTS,"
-            f"aformat=sample_fmts=fltp:sample_rates={TARGET_AUDIO_RATE}:channel_layouts=stereo,"
-            f"loudnorm=I=-14.0:TP=-1.5:LRA=11[a_final]"
+            f"aformat=sample_fmts=fltp:sample_rates={TARGET_AUDIO_RATE}:channel_layouts=stereo"
+            f"{audio_filters}[a_final]"
         )
     else:
         filter_parts.append(

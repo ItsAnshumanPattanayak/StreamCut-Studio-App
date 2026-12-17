@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .config import settings
+from .gaming_api import router as gaming_router
 from .models import (
     EnhancerHealth,
     JobStatusResponse,
@@ -33,15 +34,17 @@ from .services.enhancer import (
 from .services.ffmpeg_engine import detect_video_encoder, probe_media
 from .services.job_manager import job_manager
 from .services.youtube import fetch_video_metadata
+from .services.processes import safe_error
 
 
 settings.ensure_dirs()
 
 app = FastAPI(
-    title="StreamCut Studio API",
-    description="AI-powered horizontal (16:9, 1080p) livestream editor backend",
-    version="1.0.0",
+    title="StreamCut Studio 2.0 API",
+    description="AI Cinematic Gaming Edition: manual edits, grounded highlights, and batch exports",
+    version="2.0.0",
 )
+app.include_router(gaming_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -130,7 +133,7 @@ async def get_video_metadata(req: MetadataRequest):
     try:
         return await fetch_video_metadata(req.url.strip())
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=safe_error(exc)) from None
 
 
 @app.get("/api/media", response_model=list[MediaAsset])
@@ -260,9 +263,9 @@ async def generate_edit_plan(
             available_tags=tags,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=safe_error(exc)) from None
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail=safe_error(exc)) from None
 
 
 @app.post("/api/render", response_model=JobStatusResponse)

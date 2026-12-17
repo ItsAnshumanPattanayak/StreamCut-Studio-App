@@ -9,6 +9,11 @@ import { MediaTray } from "./components/MediaTray";
 import { PromptEditor } from "./components/PromptEditor";
 import { RenderExportPanel } from "./components/RenderExportPanel";
 import { VerticalShortsPanel } from "./components/VerticalShortsPanel";
+import { GamingHighlights } from "./components/GamingHighlights";
+import { BatchExport } from "./components/BatchExport";
+import { StudioSettings } from "./components/StudioSettings";
+import type { ExportClip, ProviderChoice } from "./studioTypes";
+import { providerInfo } from "./studioApi";
 import type { AIMode, EditPlan, EnhancerHealth, ExportConfig, HealthInfo, JobStatus, MediaAsset, StudioTab, VerticalRenderPayload, VerticalBatchStatus, VideoMetadata } from "./types";
 
 export default function App() {
@@ -17,7 +22,11 @@ export default function App() {
   const [aiMode, setAiMode] = useState<AIMode>("gemini");
   const [geminiModel, setGeminiModel] = useState("gemini-3.5-flash-lite");
   const [ollamaModel, setOllamaModel] = useState("qwen2.5:7b");
-  const [geminiApiKey, setGeminiApiKey] = useState("");
+  // API keys are configured only on the backend. Legacy requests use its configured key.
+  const geminiApiKey = "";
+  const [analysisChoice, setAnalysisChoice] = useState<ProviderChoice>({ provider: "gemini", model: "gemini-3.5-flash-lite" });
+  const [pendingClips, setPendingClips] = useState<ExportClip[]>([]);
+  const [workspaceNotice, setWorkspaceNotice] = useState("");
   const [transcribeBackend, setTranscribeBackend] = useState<"auto" | "gemini" | "faster_whisper">("auto");
   const [url, setUrl] = useState("");
   const sourceRef = useRef("");
@@ -39,6 +48,7 @@ export default function App() {
   const sseRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
+    void providerInfo().then(info => setAnalysisChoice({ provider: "gemini", model: info.gemini_model })).catch(() => {});
     void (async () => {
       try {
         const [h, media] = await Promise.all([fetchHealth(), listMedia()]);
@@ -134,7 +144,19 @@ export default function App() {
   };
   const isRendering = job !== null && job.stage !== "ready" && job.stage !== "error";
   return <div className="min-h-screen bg-[#090b10] text-slate-100">
-    <HeaderBar activeTab={activeTab} onChangeTab={setActiveTab} health={health} aiMode={aiMode} onChangeAiMode={setAiMode} geminiModel={geminiModel} onChangeGeminiModel={setGeminiModel} ollamaModel={ollamaModel} onChangeOllamaModel={setOllamaModel} geminiApiKey={geminiApiKey} onChangeGeminiApiKey={setGeminiApiKey} transcribeBackend={transcribeBackend} onChangeTranscribeBackend={setTranscribeBackend} />
+    <HeaderBar activeTab={activeTab} onChangeTab={setActiveTab} health={health} queueCount={pendingClips.length} />
+    {workspaceNotice && <div className="mx-auto max-w-[1600px] px-5 pt-3"><p role="alert" className="studio-error">{workspaceNotice}<button type="button" className="ml-3 underline" onClick={() => setWorkspaceNotice("")}>Dismiss</button></p></div>}
+    <main className={`mx-auto max-w-[1600px] px-5 py-6 ${activeTab === "highlights" ? "" : "hidden"}`}>
+      <GamingHighlights choice={analysisChoice} onChoice={setAnalysisChoice} onManual={() => setActiveTab("horizontal")} onQueue={clips => {
+        const additions = clips.filter(clip => !pendingClips.some(existing => existing.id === clip.id));
+        if (pendingClips.length + additions.length > 20) { setWorkspaceNotice("A batch can contain at most 20 clips. Export or remove some pending clips first."); return; }
+        setPendingClips(prev => [...prev, ...additions]); setWorkspaceNotice(""); setActiveTab("batch");
+      }} />
+    </main>
+    <main className={`mx-auto max-w-[1600px] px-5 py-6 ${activeTab === "batch" ? "" : "hidden"}`}><BatchExport clips={pendingClips} onChange={setPendingClips} /></main>
+    <main className={`mx-auto max-w-[1600px] px-5 py-6 ${activeTab === "settings" ? "" : "hidden"}`}>
+      <StudioSettings choice={analysisChoice} onChoice={setAnalysisChoice} aiMode={aiMode} onAiMode={setAiMode} geminiModel={geminiModel} onGeminiModel={setGeminiModel} ollamaModel={ollamaModel} onOllamaModel={setOllamaModel} transcriber={transcribeBackend} onTranscriber={setTranscribeBackend} health={health} />
+    </main>
     <main className={`mx-auto max-w-[1600px] px-5 py-5 ${activeTab === "vertical" ? "" : "hidden"}`}>
       <VerticalShortsPanel url={url} onChangeUrl={changeUrl} metadata={metadata} onFetchMetadata={handleFetchMetadata} metaLoading={metaLoading} metaError={metaError} exportConfig={exportConfig} onChangeExportConfig={setExportConfig} enhancerHealth={enhancerHealth} onUpdateEnhancerHealth={setEnhancerHealth} presets={health?.quality_presets ?? []} aiMode={aiMode} transcribeBackend={transcribeBackend} batch={verticalBatch} batchError={verticalError} onRenderVertical={handleRenderVertical} />
     </main>

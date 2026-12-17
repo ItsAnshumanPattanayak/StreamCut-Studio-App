@@ -20,6 +20,7 @@ def _run_ytdlp_json(url: str) -> dict:
         "--dump-json",
         "--no-playlist",
         "--no-warnings",
+        "--",
         url,
     ]
     proc = subprocess.run(
@@ -90,6 +91,7 @@ def build_ytdlp_download_command(
             "mp4",
             "-o",
             str(output_path),
+            "--",
             url,
         ]
     )

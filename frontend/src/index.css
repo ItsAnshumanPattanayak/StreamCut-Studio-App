@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+@layer components {
+  .studio-card { @apply rounded-2xl border border-slate-800/90 bg-[#0e121b] p-5 shadow-sm; }
+  .studio-input { @apply w-full rounded-lg border border-slate-700/80 bg-[#121622] px-3 py-2 text-sm text-slate-100 outline-none focus:border-violet-500 disabled:opacity-50; }
+  .studio-button { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40; }
+  .studio-button.secondary { @apply border border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-700; }
+  .studio-error { @apply rounded-lg border border-rose-500/25 bg-rose-500/10 p-3 text-sm text-rose-200; }
+  .studio-hero { @apply rounded-2xl border border-violet-500/20 bg-gradient-to-br from-violet-500/10 via-[#11101b] to-[#0d1018] p-6 sm:p-8; }
+  .studio-hero h1 { @apply mt-3 text-2xl font-semibold tracking-tight sm:text-3xl; }
+  .studio-hero p { @apply mt-2 max-w-3xl text-sm leading-relaxed text-slate-400; }
+  .studio-kicker { @apply inline-flex items-center gap-2 text-[10px] font-bold tracking-[0.18em] text-violet-300; }
+  .studio-segment { @apply inline-flex rounded-lg border border-slate-800 bg-slate-950 p-1 text-xs; }
+  .studio-segment button { @apply rounded-md px-3 py-1.5 text-slate-400; }
+  .studio-segment button.active { @apply bg-violet-500/20 text-violet-200; }
+}
+
 @layer base {
   :root {
     color-scheme: dark;

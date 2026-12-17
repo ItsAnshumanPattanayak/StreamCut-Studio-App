@@ -188,7 +188,7 @@ export interface JobStatus {
   logs: string[];
 }
 
-export type StudioTab = "horizontal" | "vertical";
+export type StudioTab = "horizontal" | "vertical" | "highlights" | "batch" | "settings";
 export interface VerticalBatchStatus {
   batch_id: string;
   stage: "running" | "ready" | "error";

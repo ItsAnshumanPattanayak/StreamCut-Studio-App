@@ -8,6 +8,7 @@ from typing import Callable, Optional
 from google import genai
 
 from ..config import settings
+from .processes import safe_error
 from ..models import AIMode, SubtitleWindow
 from .ass_generator import WordTimestamp
 
@@ -197,7 +198,7 @@ def transcribe_subtitle_windows_sync(
                 )
             except Exception as exc:
                 if log_callback:
-                    log_callback(f"Gemini transcribe fallback to faster-whisper ({exc})")
+                    log_callback(f"Gemini transcribe fallback to faster-whisper ({safe_error(exc)})")
                 words = _transcribe_slice_whisper(wav_path, win.start_seconds)
         else:
             if log_callback:

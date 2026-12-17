@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import math
 from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -24,7 +25,7 @@ _TS_RE = re.compile(r"^\s*(?:(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)\s*$")
 def parse_timestamp(value: str | int | float) -> float:
     """Parse HH:MM:SS(.ms), MM:SS(.ms), or raw seconds into float seconds."""
     if isinstance(value, (int, float)):
-        if value < 0:
+        if not math.isfinite(value) or value < 0:
             raise ValueError(f"Timestamp cannot be negative: {value}")
         return float(value)
 
@@ -569,6 +570,7 @@ class VerticalRenderRequest(BaseModel):
     ai_mode: AIMode = "gemini"
     gemini_api_key: Optional[str] = None
     video_duration: Optional[float] = None
+    audio_config: AudioConfig = Field(default_factory=AudioConfig)
 
     @field_validator("start_time", mode="before")
     @classmethod

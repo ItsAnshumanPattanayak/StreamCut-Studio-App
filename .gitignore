@@ -62,6 +62,10 @@ uploads/
 downloads/
 outputs/
 renders/
+analysis_cache/
+source_cache/
+export_queue/
+frame-cache/
 temp/
 tmp/
 *.log
@@ -96,6 +100,7 @@ tmp/
 *.ass
 *.srt
 *.vtt
+*.ppm
 
 # Optional downloaded executables and AI model weights
 /bin/*

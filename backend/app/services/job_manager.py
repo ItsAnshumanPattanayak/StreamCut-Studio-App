@@ -27,6 +27,7 @@ from .ffmpeg_engine import detect_video_encoder, render_video
 from .transcriber import transcribe_subtitle_windows
 from .vertical_engine import get_vertical_dimensions, render_vertical_video
 from .youtube import download_video_section
+from .processes import safe_error
 
 
 @dataclass
@@ -108,7 +109,7 @@ class JobManager:
                 batch.error = f"{len(records) - len(successful)} clip(s) could not be created. You can download the finished clips."
         except Exception as exc:
             batch.stage = "error"
-            batch.error = str(exc)
+            batch.error = safe_error(exc)
 
     def _emit(self, job: JobRecord) -> None:
         payload = job.to_model().model_dump()
@@ -339,12 +340,12 @@ class JobManager:
             )
 
         except Exception as exc:
-            job.error = str(exc)
+            job.error = safe_error(exc)
             self._update_job(
                 job,
                 stage="error",
-                message=f"Failed: {exc}",
-                log=f"ERROR: {exc}",
+                message=f"Failed: {safe_error(exc)}",
+                log=f"ERROR: {safe_error(exc)}",
             )
         finally:
             try:
@@ -510,12 +511,12 @@ class JobManager:
             )
 
         except Exception as exc:
-            job.error = str(exc)
+            job.error = safe_error(exc)
             self._update_job(
                 job,
                 stage="error",
-                message=f"Failed: {exc}",
-                log=f"ERROR: {exc}",
+                message=f"Failed: {safe_error(exc)}",
+                log=f"ERROR: {safe_error(exc)}",
             )
         finally:
             try:
