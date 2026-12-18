@@ -61,6 +61,7 @@ export function PromptEditor({
         </div>
       </div>
 
+      <p className="mb-3 text-sm leading-relaxed text-slate-400">Describe your edit in plain words. Plan my edits sends these instructions to the editing model saved in Settings and may use provider credits.</p>
       <textarea
         rows={4}
         value={prompt}

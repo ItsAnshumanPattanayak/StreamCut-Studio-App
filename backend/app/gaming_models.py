@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .models import AudioConfig, CutSegment, ExportConfig, FadeConfig, SubtitleStyle, VerticalSubtitleConfig
+from .ai_contracts import ProviderChoice
 
 
 class StrictModel(BaseModel):
@@ -24,11 +25,6 @@ class SourceInfo(StrictModel):
     url: str | None = None
 
 
-class ProviderChoice(StrictModel):
-    provider: Literal["gemini", "ollama"] = "gemini"
-    model: str = Field(min_length=1, max_length=120, pattern=r"^[a-zA-Z0-9_.:/-]+$")
-
-
 class ProviderTestRequest(ProviderChoice):
     cloud_consent: bool = False
 
@@ -46,6 +42,9 @@ class AnalysisRequest(ProviderChoice):
     propose_removals: bool = False
     cloud_consent: bool = False
     refresh: bool = False
+    metadata_choice: ProviderChoice | None = None
+    transcript_choice: ProviderChoice | None = None
+    approval_id: str | None = None
 
     @model_validator(mode="after")
     def mode_bounds(self):
@@ -123,6 +122,7 @@ class AnalysisStatus(StrictModel):
     error: str | None = None
     cache_hit: bool = False
     requests_completed: int = 0
+    usage: list[dict] = Field(default_factory=list)
 
 
 class ExportClip(StrictModel):
@@ -143,6 +143,7 @@ class ExportClip(StrictModel):
     # Only explicitly approved removals are included in a render request.
     cuts: list[CutSegment] = Field(default_factory=list, max_length=200)
     metadata: ClipMetadata | None = None
+    preset: Literal["cinematic", "shorts", "custom"] = "cinematic"
 
     @model_validator(mode="after")
     def validate_timing(self):

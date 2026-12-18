@@ -131,7 +131,7 @@ def test_no_commentary_vertical_preserves_audio_processing_choice():
 
 
 def test_local_loading_preview_deduplication_and_secure_settings(sample_video, monkeypatch):
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000), headers={"X-StreamCut-Client": "studio"}) as client:
         with sample_video.open("rb") as content:
             response = client.post("/api/sources/upload", files={"file": ("test.mp4", content, "video/mp4")})
         assert response.status_code == 200
@@ -257,7 +257,7 @@ def test_provider_failure_is_exposed_honestly_without_credentials(workspace, mon
     async def fail(choice):
         raise gaming_provider.ProviderError("No provider configured")
     monkeypatch.setattr(gaming_provider, "test_connection", fail)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000), headers={"X-StreamCut-Client": "studio"}) as client:
         response = client.post("/api/providers/test", json={"provider": "ollama", "model": "vision"})
         assert response.status_code == 400
         assert response.json()["detail"] == "No provider configured"
@@ -290,6 +290,7 @@ async def test_gemini_adapter_sends_real_modalities_and_never_returns_key(worksp
 @pytest.mark.asyncio
 async def test_text_only_ollama_is_rejected(workspace, monkeypatch):
     class Response:
+        is_success = True
         def raise_for_status(self):
             pass
         def json(self):
@@ -309,7 +310,7 @@ async def test_text_only_ollama_is_rejected(workspace, monkeypatch):
 
 
 def test_cloud_provider_test_requires_consent(workspace):
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000), headers={"X-StreamCut-Client": "studio"}) as client:
         response = client.post("/api/providers/test", json={"provider": "gemini", "model": "vision"})
         assert response.status_code == 400
         assert "Approve" in response.json()["detail"]

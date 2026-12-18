@@ -1,4 +1,4 @@
-export type AIMode = "gemini" | "ollama";
+export type AIMode = "gemini" | "ollama" | "openrouter" | "openai";
 export type SubtitleStyle =
   | "gaming_pop"
   | "karaoke_highlight"

@@ -13,7 +13,7 @@ def test_health_endpoint():
     data = resp.json()
     assert data["status"] == "ok"
     assert data["encoder"] in ("h264_nvenc", "libx264")
-    assert "gemini-3.5-flash-lite" in data["gemini_models"]
+    assert isinstance(data["gemini_models"], list)  # Filled from the live catalog, not an outdated hardcoded list.
 
 
 def test_media_upload_rename_and_delete():

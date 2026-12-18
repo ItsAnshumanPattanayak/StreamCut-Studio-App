@@ -19,7 +19,14 @@ export function validClip(clip: ExportClip, source?: SourceInfo | null) {
 
 export function ClipExportSettings({ clip, onChange, source }: { clip: ExportClip; onChange: (c: ExportClip) => void; source?: SourceInfo | null }) {
   const quality = (patch: Partial<ExportConfig>) => onChange({ ...clip, export_config: { ...clip.export_config, ...patch } });
+  const applyPreset = (preset: NonNullable<ExportClip["preset"]>) => onChange(preset === "custom" ? { ...clip, preset } : {
+    ...clip, preset, aspect_ratio: preset === "shorts" ? "9:16" : "16:9", subtitles_enabled: false,
+    audio: { normalize_loudnorm: false, volume_boost_db: 0, target_lufs: -14 },
+    fades: { fade_in_duration: 0, fade_out_duration: 0, crossfade_cuts: false, crossfade_duration: 0.4 },
+    vertical_style: "blur_center_zoom", vertical_zoom: 1,
+  });
   return <div className="space-y-3">
+    <label className="studio-label">Editing preset<select className="studio-input" value={clip.preset ?? "custom"} onChange={e => applyPreset(e.target.value as NonNullable<ExportClip["preset"]>)}><option value="cinematic">No Commentary Cinematic Gaming</option><option value="shorts">Vertical Gaming Shorts</option><option value="custom">Custom Editing</option></select><span className="studio-help">Cinematic and Shorts keep original game audio and reset subtitles, fades and zoom. Custom keeps your choices. Times and resolution stay under your control.</span></label>
     <label className="block text-xs text-slate-400">Video name<input className="studio-input mt-1" value={clip.name} maxLength={120} onChange={e => onChange({ ...clip, name: e.target.value })} /></label>
     <div className="grid grid-cols-2 gap-3"><TimeInput label="Start time" value={clip.start} onChange={start => onChange({ ...clip, start })} /><TimeInput label="End time" value={clip.end} onChange={end => onChange({ ...clip, end })} /></div>
     {!validClip(clip, source) && <p className="studio-error">Choose a name and valid start/end times inside the source.</p>}
@@ -28,7 +35,7 @@ export function ClipExportSettings({ clip, onChange, source }: { clip: ExportCli
       <label className="block text-xs text-slate-400">Resolution & frame rate<select className="studio-input mt-1" value={clip.export_config.quality_preset} onChange={e => quality({ quality_preset: e.target.value as ExportConfig["quality_preset"] })}>{["1080p", "1080p60", "1440p", "1440p60", "4k", "4k60"].map(q => <option key={q} value={q}>{q.toUpperCase()} · {q.endsWith("60") ? "60" : "30"} fps</option>)}</select></label>
     </div>
     <details className="rounded-lg border border-slate-800 p-3"><summary className="text-xs cursor-pointer">Subtitles, audio, fades & enhancement</summary><div className="mt-3 space-y-3">
-      <button className="studio-button secondary text-xs" type="button" onClick={() => onChange({ ...clip, subtitles_enabled: false, audio: { normalize_loudnorm: false, volume_boost_db: 0, target_lufs: -14 }, fades: { fade_in_duration: 0, fade_out_duration: 0, crossfade_cuts: false, crossfade_duration: 0.4 }, vertical_zoom: 1 })}>Apply No Commentary Cinematic preset</button>
+      <button className="studio-button secondary text-xs" type="button" onClick={() => applyPreset("cinematic")}>Apply No Commentary Cinematic preset</button>
       <p className="text-xs text-slate-500">Original game audio. No automatic music, memes, subtitles, or aggressive zoom.</p>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={clip.subtitles_enabled} onChange={e => onChange({ ...clip, subtitles_enabled: e.target.checked })} />Add subtitles (local Whisper)</label>
       {clip.subtitles_enabled && (clip.aspect_ratio === "16:9" ? <label className="block text-xs text-slate-400">Subtitle style<select className="studio-input mt-1" value={clip.subtitle_style} onChange={e => onChange({ ...clip, subtitle_style: e.target.value as ExportClip["subtitle_style"] })}><option value="gaming_pop">Bold pop</option><option value="karaoke_highlight">Highlight words</option><option value="neon_glow">Neon glow</option><option value="minimal_clean">Clean text</option></select></label> : <div className="grid grid-cols-2 gap-3">

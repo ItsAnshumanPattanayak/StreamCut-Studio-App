@@ -4,14 +4,18 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .config import settings
 from .gaming_api import router as gaming_router
+from .ai_api import router as ai_router
+from .services.credential_vault import credential_vault
+from .services.ai_catalog import model_catalog
 from .models import (
     EnhancerHealth,
     JobStatusResponse,
@@ -40,16 +44,23 @@ from .services.processes import safe_error
 settings.ensure_dirs()
 
 app = FastAPI(
-    title="StreamCut Studio 2.0 API",
-    description="AI Cinematic Gaming Edition: manual edits, grounded highlights, and batch exports",
-    version="2.0.0",
+    title="StreamCut Studio 2.1 API",
+    description="Multi-provider AI, private credentials, manual editing and gaming exports",
+    version="2.1.0",
 )
 app.include_router(gaming_router)
+app.include_router(ai_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def private_validation_error(request: Request, exc: RequestValidationError):
+    # Pydantic's normal error output can echo input values, including an invalid API key.
+    return JSONResponse(status_code=422, content={"detail": [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]})
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.trusted_origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -79,8 +90,7 @@ async def health_check():
     ollama_info = await list_ollama_models()
     encoder = detect_video_encoder()
     enhancer_health = get_enhancer_health(encoder)
-    key = (settings.gemini_api_key or "").strip()
-    gemini_configured = bool(key and key != "your_gemini_api_key_here")
+    gemini_configured = bool(credential_vault.get("gemini"))
     return {
         "status": "ok",
         "encoder": encoder,
@@ -98,11 +108,7 @@ async def health_check():
         ],
         "default_ai_mode": settings.default_ai_mode,
         "gemini_configured": gemini_configured,
-        "gemini_models": [
-            "gemini-3.5-flash-lite",
-            "gemini-4-hydrogen",
-            "gemini-4-argon",
-        ],
+        "gemini_models": [m.id for m in model_catalog.cached("gemini")],
         "gemini_transcribe_model": settings.gemini_transcribe_model,
         "ollama": ollama_info,
         "default_ollama_model": settings.ollama_model,

@@ -10,6 +10,7 @@ from google import genai
 from google.genai import types
 
 from ..config import settings
+from .credential_vault import credential_vault
 from ..models import AIMode, EditPlan, ParsePromptResponse, format_timestamp
 
 
@@ -226,7 +227,7 @@ async def parse_prompt_to_edit_plan(
     tags = available_tags or []
 
     if ai_mode == "gemini":
-        api_key = (api_key_override or settings.gemini_api_key or "").strip()
+        api_key = (api_key_override or credential_vault.get("gemini") or "").strip()
         if not api_key or api_key == "your_gemini_api_key_here":
             raise ValueError(
                 "GEMINI_API_KEY is missing. Set it in .env, enter it in the UI settings, or switch to Local Offline Mode (Ollama)."
@@ -246,6 +247,17 @@ async def parse_prompt_to_edit_plan(
             model_used=model_name,
             warnings=_validate_warnings(plan, tags, video_duration),
         )
+
+    if ai_mode in ("openrouter", "openai"):
+        from .ai_preferences import ai_preferences
+        from .ai_registry import generate_json
+        from ..ai_contracts import ProviderChoice
+        row = next(r for r in ai_preferences.snapshot()["providers"] if r["id"] == ai_mode)
+        if not row["selected_model"]:
+            raise ValueError("Save a model for this provider in Settings first.")
+        choice = ProviderChoice(provider=ai_mode, model=row["selected_model"])
+        plan = await generate_json(choice, SYSTEM_INSTRUCTION+"\n"+_build_user_prompt(prompt, video_duration, tags), [], None, EditPlan)
+        return ParsePromptResponse(edit_plan=plan, mode_used=ai_mode, model_used=choice.model, warnings=_validate_warnings(plan, tags, video_duration))
 
     model_name = ollama_model or settings.ollama_model
     try:

@@ -9,6 +9,7 @@ from google import genai
 
 from ..config import settings
 from .processes import safe_error
+from .credential_vault import credential_vault
 from ..models import AIMode, SubtitleWindow
 from .ass_generator import WordTimestamp
 
@@ -172,7 +173,7 @@ def transcribe_subtitle_windows_sync(
         return []
 
     use_gemini = False
-    api_key = (api_key_override or settings.gemini_api_key or "").strip()
+    api_key = (api_key_override or credential_vault.get("gemini") or "").strip()
     if transcribe_backend == "gemini":
         use_gemini = True
     elif transcribe_backend == "auto" and ai_mode == "gemini" and api_key and api_key != "your_gemini_api_key_here":
@@ -219,7 +220,7 @@ async def transcribe_subtitle_windows(
     api_key_override: Optional[str] = None,
     log_callback: Optional[Callable[[str], None]] = None,
 ) -> list[tuple[SubtitleWindow, list[WordTimestamp]]]:
-    return await asyncio.to_thread(
+    results = await asyncio.to_thread(
         transcribe_subtitle_windows_sync,
         video_path,
         windows,
@@ -229,3 +230,11 @@ async def transcribe_subtitle_windows(
         api_key_override,
         log_callback,
     )
+    from .ai_preferences import ai_preferences
+    choice = ai_preferences.task_override("transcript")
+    if choice:
+        from .transcript_preparation import prepare_subtitle_words
+        if log_callback:
+            log_callback("Preparing subtitles with the explicitly configured transcript model; original word timestamps are preserved.")
+        return [(window, await prepare_subtitle_words(choice, words)) for window, words in results]
+    return results

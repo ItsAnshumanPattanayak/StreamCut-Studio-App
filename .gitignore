@@ -25,6 +25,10 @@ service-account*.json
 service_account*.json
 client_secret*.json
 secrets.*
+private_settings/
+ai-settings.json
+*keyring*.json
+*credentials*.db
 
 # JavaScript dependencies and generated builds (keep package-lock.json)
 node_modules/

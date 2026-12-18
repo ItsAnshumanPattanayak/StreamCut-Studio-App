@@ -1,7 +1,9 @@
-import type { AnalysisEstimate, AnalysisRequest, AnalysisStatus, ExportBatch, ExportClip, ProviderChoice, ProviderInfo, SourceInfo } from "./studioTypes";
+import type { AISettings, AITask, ModelCatalog, ProviderId, AnalysisEstimate, AnalysisRequest, AnalysisStatus, ExportBatch, ExportClip, ProviderChoice, ProviderInfo, SourceInfo } from "./studioTypes";
 
-export async function request<T>(url: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/api${url}`, body === undefined ? undefined : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export async function request<T>(url: string, body?: unknown, method?: string): Promise<T> {
+  const response = await fetch(`/api${url}`, { method: method ?? (body === undefined ? "GET" : "POST"),
+    headers: { "X-StreamCut-Client": "studio", ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const text = await response.text();
   let data;
   try { data = JSON.parse(text); } catch { throw new Error(`Server returned HTTP ${response.status}. Check that the backend is running.`); }
@@ -15,7 +17,12 @@ export async function request<T>(url: string, body?: unknown): Promise<T> {
 export const loadSources = () => request<SourceInfo[]>("/sources");
 export const loadYouTube = (url: string) => request<SourceInfo>("/sources/youtube", { url });
 export const providerInfo = () => request<ProviderInfo>("/providers");
-export const testProvider = (choice: ProviderChoice, consent = false) => request<{ ok: boolean; message: string; test_result: string }>("/providers/test", { ...choice, cloud_consent: consent });
+export const readAISettings = () => request<AISettings>("/ai/settings");
+export const saveAIProvider = (provider: ProviderId, model: string, apiKey?: string) => request<AISettings>("/ai/settings/provider", { provider, model, ...(apiKey ? { api_key: apiKey } : {}), make_default: true });
+export const removeAIKey = (provider: ProviderId) => request<AISettings>(`/ai/settings/${provider}/key`, undefined, "DELETE");
+export const saveAITasks = (advanced: boolean, tasks: Partial<Record<AITask, ProviderChoice | null>>) => request<AISettings>("/ai/settings/tasks", { advanced, tasks });
+export const listAIModels = (provider: ProviderId, refresh = false) => request<ModelCatalog>(`/ai/models/${provider}?refresh=${refresh}`);
+export const testProvider = (choice: ProviderChoice, consent = false, task: "text" | "vision" | "audio" = "vision") => request<{ ok: boolean; message: string; test_result: string }>("/ai/test", { ...choice, cloud_consent: consent, task });
 export const estimateAnalysis = (req: AnalysisRequest) => request<AnalysisEstimate>("/highlights/estimate", req);
 export const startAnalysis = (req: AnalysisRequest) => request<AnalysisStatus>("/highlights", req);
 export const getAnalysis = (id: string) => request<AnalysisStatus>(`/highlights/${id}`);

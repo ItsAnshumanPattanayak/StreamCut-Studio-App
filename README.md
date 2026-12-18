@@ -1,6 +1,6 @@
-# StreamCut Studio 2.0 — AI Cinematic Gaming Edition
+# StreamCut Studio 2.1 — Multi-Provider AI and User-Friendly Edition
 
-Turn YouTube livestreams and local gameplay recordings into cinematic videos, action highlights, and vertical shorts. StreamCut Studio 2.0 extends the existing React/FastAPI studio with evidence-based gaming analysis and a reusable batch export queue. The manual editor, dark purple interface, editing tools, export presets, and GPU encoding remain available.
+Turn YouTube livestreams and local gameplay recordings into cinematic videos, action highlights, and vertical shorts. StreamCut Studio 2.1 extends the existing React/FastAPI studio with modular Gemini, OpenRouter and OpenAI support, private in-app key management, live model discovery, and a guided highlight workflow. Existing Ollama support, evidence-based gaming analysis and the reusable batch export queue remain available. The manual editor, dark purple interface, editing tools, export presets, and GPU encoding remain available.
 
 **Developer:** Anshuman Pattanayak
 
@@ -9,6 +9,12 @@ Turn YouTube livestreams and local gameplay recordings into cinematic videos, ac
 **Repository:** [StreamCut-Studio-App](https://github.com/ItsAnshumanPattanayak/StreamCut-Studio-App)
 
 ## Key features
+
+- **Private in-app AI Settings:** enter, show/hide, save or remove a provider key. Windows Credential Manager holds saved keys; the frontend receives a fixed mask and status. Each provider remembers a separate key and last saved model.
+- **Dynamic model picker:** fetch/search/refresh real provider catalogs or enter an exact model ID manually. Shows maker, advertised/tested capabilities, OpenRouter free/paid status and pricing when available. Nothing is auto-selected.
+- **Honest compatibility:** text, images, audio and direct-video support are supported/not supported/not verified, based on actual catalog data or explicit tests. Unknown image support requires an image + text test before gameplay analysis.
+- **Optional task models:** use a simple default provider/model, or explicitly assign analysis, metadata, editing and transcript/subtitle preparation separately. No automatic provider/model fallback, paid upgrade or automatic model router.
+- **Five-step Highlights:** load gameplay, choose a mode, set clips/duration/model, review usage and click **Find My Highlights**, then review/export. Advanced controls and the small global how-to guide start collapsed.
 
 - **AI Gaming Highlight Finder:** analyze timestamped frames and supported audio evidence in overlapping chunks, including footage without captions. Cinematic, Action, Shorts, and Custom modes produce editable suggestions; Manual Editor remains available separately.
 - **Grounded recommendations:** suggested times must fall within analyzed footage and cite supplied frames. Results include scene descriptions, durations, editable boundaries, and previews. Insufficient evidence produces fewer or no recommendations rather than invented clips.
@@ -35,7 +41,8 @@ Turn YouTube livestreams and local gameplay recordings into cinematic videos, ac
 | Backend | Python, FastAPI, Uvicorn, Pydantic 2, HTTPX |
 | Video processing | FFmpeg, ffprobe, ASS subtitles, Pillow |
 | Source retrieval | yt-dlp command line tool |
-| Cloud AI integration | Google Gen AI Python SDK (Gemini) |
+| Cloud AI integration | Google Gen AI SDK; official OpenAI Responses and OpenRouter Chat APIs via HTTPX |
+| Private credentials | Windows Credential Manager (native Win32); supported secure OS keyring on other platforms |
 | Local AI | Ollama for planning; faster-whisper for transcription |
 | Optional enhancement | Vulkan/libplacebo, FSRCNNX, Real-ESRGAN NCNN Vulkan, RIFE NCNN Vulkan |
 | Tests | pytest, pytest-asyncio, FastAPI TestClient, FFmpeg sample renders, Vitest, Testing Library, jsdom |
@@ -56,7 +63,10 @@ StreamCut-Studio-App/
 │   │   ├── config.py             # Settings and runtime paths
 │   │   ├── models.py             # Validated editing/render requests
 │   │   ├── gaming_models.py      # Analysis, metadata, source and queue contracts
-│   │   ├── gaming_api.py         # StreamCut 2.0 REST API
+│   │   ├── ai_api.py              # Trusted local AI settings, catalog, tests and editing
+│   │   ├── ai_contracts.py        # Provider, model and task contracts
+│   │   ├── local_access.py        # Loopback, Host, Origin and client-header checks
+│   │   ├── gaming_api.py         # Source, analysis and export REST API
 │   │   └── services/
 │   │       ├── ai_parser.py      # Gemini / Ollama planning
 │   │       ├── youtube.py        # Metadata and section downloads
@@ -67,7 +77,12 @@ StreamCut-Studio-App/
 │   │       ├── enhancer.py       # Quality and enhancement tools
 │   │       ├── job_manager.py    # Legacy jobs, batches, and ZIP creation
 │   │       ├── source_store.py   # Reusable sources and previews
-│   │       ├── gaming_provider.py # Gemini multimodal / Ollama vision adapter
+│   │       ├── ai_registry.py     # Gemini, OpenAI, OpenRouter and Ollama adapters
+│   │       ├── ai_catalog.py      # Dynamic models, capabilities and prices
+│   │       ├── ai_preferences.py  # Non-secret preferences and task choices
+│   │       ├── credential_vault.py # Protected OS credentials
+│   │       ├── transcript_preparation.py # ASR text preparation, preserved timings
+│   │       ├── gaming_provider.py # Shared analysis and connection tests
 │   │       ├── gaming_analysis.py # Chunk evidence and recommendations
 │   │       ├── cinematic_export.py # Persistent export queue and retries
 │   │       └── processes.py      # Cancellation and error redaction
@@ -85,7 +100,7 @@ StreamCut-Studio-App/
 │       ├── api.ts
 │       ├── types.ts
 │       ├── studioApi.ts          # Sources, analysis and queue API client
-│       ├── studioTypes.ts        # 2.0 frontend contracts and cinematic defaults
+│       ├── studioTypes.ts        # Provider/task contracts and cinematic defaults
 │       ├── index.css
 │       └── components/
 ├── bin/                         # Optional downloaded tools; ignored
@@ -96,6 +111,7 @@ StreamCut-Studio-App/
     ├── temp/
     ├── sources/                  # Reusable originals and preview proxies
     ├── analysis_cache/           # Evidence frames, chunk results, jobs
+    ├── private_settings/         # Non-secret provider/model/task preferences
     └── export_queue/             # Submitted queue settings/status
 ~~~
 
@@ -108,7 +124,7 @@ StreamCut-Studio-App/
 - **FFmpeg and ffprobe on PATH**, with H.264 encoding, AAC audio, and the `ass`/libass subtitle filter. NVENC and Vulkan/libplacebo support are optional.
 - Internet for installation, YouTube downloads, cloud AI, and initial local model/tool downloads.
 - Free disk space for source sections and exported videos. 4K and deep enhancement require substantially more resources and time.
-- Optional: a Gemini API key or Ollama with a downloaded model for planning. Compatible NVIDIA hardware can accelerate NVENC encoding/CUDA transcription; Vulkan enhancement requires compatible hardware and drivers.
+- Optional: a Gemini, OpenRouter or OpenAI API key, or Ollama with a downloaded compatible model for AI tasks. Compatible NVIDIA hardware can accelerate NVENC encoding/CUDA transcription; Vulkan enhancement requires compatible hardware and drivers.
 
 ## Windows installation
 
@@ -134,16 +150,11 @@ ffprobe -version
 ffmpeg -filters | Select-String 'ass|libplacebo'
 ~~~
 
-### 3. Configure the environment
+### 3. Configuration is available in-app
 
-From the project root, create a local configuration file if one does not exist:
+No `.env` file is required for normal setup. After launching, open **Settings**, save a provider key privately, choose a live model and test it as described below.
 
-~~~powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-notepad .env
-~~~
-
-Keep `.env` private. Commit only `.env.example`, which contains placeholders. The settings loader reads an optional `.env` in the project's parent directory followed by the project root `.env`; the root file takes priority over that parent file. Process environment variables override both. `backend/.env` is not a configured lookup location.
+Advanced users can copy `.env.example` to the project root as `.env` and fill only needed overrides. Keep it private. The settings loader reads an optional `.env` in the project's parent directory followed by the root `.env`; the root takes priority over the parent. Process environment variables override both. `backend/.env` is not a configured lookup location. Restart after environment changes. A saved OS key takes precedence over an environment key for that provider.
 
 ### 4. Backend setup
 
@@ -172,33 +183,71 @@ Set-Location .\frontend
 npm ci
 ~~~
 
-## Environment configuration
+## AI provider configuration
 
-Defaults below match `.env.example` and the backend settings:
+1. Open **Settings** and select **Google Gemini**, **OpenRouter**, **OpenAI**, or **Local Ollama**.
+2. For a cloud provider, enter its API key and click **Save settings**. You can save the key before selecting a model. **Show/Hide** applies only to your newly entered key. The input clears after save or a provider switch; an existing saved key is never revealed.
+3. Click **Refresh models**, search by model or maker, and choose a model. Alternatively enable **Enter a model ID manually** and enter its exact identifier. Click **Save settings** again. Saving makes this the simple default; each provider retains its own last saved model.
+4. Select **Image + text** for highlights or **Text only** for metadata/editing. Approve one small cloud request and click **Test connection**. Test requests can consume quota or credits. Optional **Native audio input** tests a small synthetic tone. A successful test verifies only that input with that model/key, not every feature.
+5. Switch providers whenever needed. Its saved key/model are reused. **Remove saved key** removes only that provider's OS record. An independently configured environment key remains available and is labelled as such.
 
-| Variable | Default / example | Purpose |
+| Provider | Key and account | Discovery and generation |
 | --- | --- | --- |
-| `DEFAULT_AI_MODE` | `gemini` | Default planning mode: `gemini` or `ollama` |
-| `GEMINI_API_KEY` | `your_gemini_api_key_here` | Backend-only key; replace locally and restart |
-| `GEMINI_PLANNER_MODEL` | `gemini-3.5-flash-lite` | Backend fallback when a request omits the planning model |
-| `GEMINI_TRANSCRIBE_MODEL` | `gemini-3.5-transcribe` | Cloud transcription model |
-| `GEMINI_ANALYSIS_MODEL` | `gemini-3.5-flash-lite` | Default multimodal analysis model |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama service |
-| `OLLAMA_MODEL` | `qwen2.5:7b` | Default local planning model |
-| `OLLAMA_VISION_MODEL` | `llava:7b` | Default gaming-analysis vision model; install separately |
-| `WHISPER_MODEL_SIZE` | `base` | faster-whisper model name or supported local model path |
-| `WHISPER_DEVICE` | `auto` | `auto`, `cpu`, or `cuda`; GPU initialization failure falls back to CPU |
-| `PREFER_NVENC` | `true` | Probe NVIDIA encoding; `false` prefers CPU encoding |
-| `MAX_UPLOAD_MB` | `500` | Maximum accepted media upload size |
-| `HOST` | `127.0.0.1` | Settings value; pass the desired bind address to Uvicorn explicitly |
-| `PORT` | `8000` | Settings value; pass the desired port to Uvicorn explicitly |
-| `ANALYSIS_CHUNK_SECONDS` | `120` | Chunk length, bounded to 30–300 seconds, with overlap |
-| `ANALYSIS_FRAMES_PER_CHUNK` | `8` | Frames per chunk, bounded to 2–16 |
-| `ANALYSIS_MAX_HOURS` | `12` | Maximum analyzed range per job; longer videos can use a subrange |
-| `AI_REQUEST_TIMEOUT` | `180` | Provider request timeout in seconds |
-| `MAX_SOURCE_UPLOAD_MB` | `20480` | Streamed source upload limit, separate from media-tray uploads |
+| Google Gemini | Create a key in [Google AI Studio](https://aistudio.google.com/apikey); check project access, billing and quotas. Save it under Google Gemini. | Paginated [models API](https://ai.google.dev/api/models), `x-goog-api-key` header; generation through the official Gen AI SDK. |
+| OpenRouter | Create a key in [OpenRouter settings](https://openrouter.ai/settings/keys); check balance, free-model limits and model access. Save it under OpenRouter. | [Model catalog](https://openrouter.ai/docs/api/api-reference/models/get-models) and Chat Completions. Specific model only, provider fallbacks disabled; automatic routers are rejected. |
+| OpenAI | Create an API key in the [OpenAI API dashboard](https://platform.openai.com/api-keys); check API billing/access separately from any ChatGPT subscription. Save it under OpenAI. | [Models](https://developers.openai.com/api/reference/resources/models/methods/list) and [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create). Requests set `store: false`. |
+| Local Ollama | No API key used by this adapter; run Ollama locally with an installed model. | `/api/tags`, `/api/show` and `/api/chat`. Vision capability is required for gameplay. |
 
-Model names are **application defaults**, not a guarantee of current provider availability or account access. The UI explicitly sends its selected planner model; `GEMINI_PLANNER_MODEL` is the backend fallback. Cloud planning/transcription depend on the selected model and API being supported. Select an accessible model where supported or use local AI if cloud access is unavailable. Cloud transcription failures fall back to faster-whisper.
+### Model compatibility and prices
+
+The app never infers capabilities from fashionable model names. Catalog APIs do not always advertise modalities: Gemini/OpenAI entries commonly show **not verified**. Run the relevant connection test to verify text/image/audio support. A text-only or unverified image model cannot start visual highlight generation; the app offers explicitly saved compatible choices when available. A model must also return valid JSON for the requested task; a successful tiny test cannot guarantee a large analysis will fit its context/output limits.
+
+Capabilities are shown separately for text, images, audio and direct video. Multimodal means supported images + text in this workflow. Even when a catalog advertises video input, **this release analyzes timestamped sampled frames, supported native audio or local ASR transcripts, not raw video uploads**. Unknown audio support uses local faster-whisper transcripts for cloud analysis when audio evidence is enabled. The Ollama adapter uses frames and measured audio energy by default; an explicitly assigned transcript task adds local ASR/text preparation. See [OpenAI audio input](https://developers.openai.com/api/docs/guides/audio-understanding) and [Gemini media guidance](https://ai.google.dev/gemini-api/docs/image-understanding).
+
+OpenRouter displays catalog maker/name, free/paid status and prompt/completion USD per million tokens when reliably available. Missing, dynamic/negative or invalid prices are **unknown**, never assumed free. Free entries still have rate limits and quotas. Gemini/OpenAI model lists generally do not supply prices; check provider billing.
+
+Highlights reviews every selected task's model/request count before cloud approval. When cached token prices exist, it shows an **illustrative token-budget cost**, not a quote or upper bound; media tokenization, reasoning and request fees may differ. Actual tokens and cost are shown only when returned by the provider. Changes to task choices/evidence require a fresh review; the backend validates a signed review token before starting. No automatic provider/model substitution is used on failures or exhausted quotas.
+
+### Optional models for separate tasks
+
+Expand **Advanced Settings · different models for different tasks**, enable separate models and choose only the overrides you need:
+
+- **Gameplay & cutscene analysis:** image-capable model; becomes the Highlights default.
+- **YouTube titles & descriptions:** optional text model, e.g. OpenRouter after Gemini analysis. A different model adds up to one request per recommended clip; without an override, metadata reuses the analysis reply.
+- **Video editing instructions:** the text model used by **Plan my edits** in Manual Editor. That button sends instructions, duration and tags; its disclosure warns about cloud credits.
+- **Transcript & subtitle preparation:** optional text model summarizes local ASR for analysis and proposes subtitle spelling/punctuation corrections. Original word timestamps remain authoritative; models cannot replace timecodes. This can add requests during subtitle exports as well as Highlights. Without an override, no extra text-preparation model is called.
+
+Click **Save task choices**. Leave advanced routing off for a single-provider workflow. This text-preparation setting is distinct from the original editors' speech-recognition selector, which retains **Automatic**, **Local faster-whisper**, and legacy **Gemini audio** behavior.
+
+### Credential storage and local access
+
+Windows saves each key as a protected generic credential in **Windows Credential Manager**, namespaced by the project location and provider. Non-secret models/task choices/test status are stored separately in ignored `storage/private_settings/ai-settings.json`. Moving the project can require re-entering saved keys because the namespace changes. Saved keys are never returned, including through Show/Hide; settings responses contain only a fixed mask and status. No key is saved in browser localStorage, source, export jobs or analysis caches.
+
+Other platforms use `keyring` only with a supported secure OS backend (Secret Service, macOS Keychain, KWallet or Windows). Locked/missing secure storage produces an error; there is **no plaintext fallback**. Backend environment variables remain optional. Existing same-user processes can use the local API; this is not a multi-user hosted authentication system.
+
+AI settings/catalog/test/planning routes require a loopback client, a localhost Host, an approved Origin when present, no cross-site Fetch Metadata, and `X-StreamCut-Client: studio`. CORS is restricted to explicit local development/preview origins. Keep the backend on `127.0.0.1`.
+
+## Optional environment configuration
+
+`.env.example` contains blank provider keys and safe examples only. New UI models are selected from live catalogs, not a hardcoded list.
+
+| Variable | Default / purpose |
+| --- | --- |
+| `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY` | Empty by default. Optional backend-only alternative to OS credentials. |
+| `DEFAULT_AI_MODE` | `gemini`; retained for legacy API callers. New UI/task routing uses saved Settings. |
+| `GEMINI_PLANNER_MODEL`, `GEMINI_ANALYSIS_MODEL` | Legacy fallback IDs; optional advanced overrides. In-app saved choices are used by the new workflow. |
+| `GEMINI_TRANSCRIBE_MODEL` | Legacy Gemini Interactions transcription model; must be accessible and support word timestamps. Cloud failure falls back to local faster-whisper. In-app text preparation does not change this legacy ASR model. |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` |
+| `OLLAMA_MODEL`, `OLLAMA_VISION_MODEL` | Existing local fallback IDs `qwen2.5:7b`, `llava:7b`; install separately or select another installed model in Settings. |
+| `WHISPER_MODEL_SIZE`, `WHISPER_DEVICE` | `base`, `auto`; device `cpu`/`cuda` also supported. |
+| `PREFER_NVENC` | `true`; probe NVIDIA encoding, otherwise CPU. |
+| `MAX_UPLOAD_MB`, `MAX_SOURCE_UPLOAD_MB` | `500`, `20480`; media-tray vs streamed source limits. |
+| `HOST`, `PORT` | `127.0.0.1`, `8000`; pass explicitly to Uvicorn. |
+| `ANALYSIS_CHUNK_SECONDS` | `120`, bounded to 30–300 with overlap. |
+| `ANALYSIS_FRAMES_PER_CHUNK` | `8`, bounded to 2–16. |
+| `ANALYSIS_MAX_HOURS` | `12`; choose a smaller range for longer sources. |
+| `AI_REQUEST_TIMEOUT`, `AI_MAX_OUTPUT_TOKENS` | `180` seconds, `8192` maximum generated tokens per new adapter request. |
+| `TRUSTED_ORIGINS` | JSON list for explicit local frontend origins if changing the default ports. |
 
 ### Optional local AI setup
 
@@ -214,9 +263,9 @@ Ensure Ollama is running. If it is not already an active app/service, run this i
 ollama serve
 ~~~
 
-Set `DEFAULT_AI_MODE=ollama` in your local `.env`, or choose Ollama under **Settings → Manual editor AI & subtitles**. Local models may download on first use. YouTube retrieval still requires internet when planning and transcription run locally.
+Choose **Local Ollama** in Settings, select an installed model and save it. Local models may download on first use. YouTube retrieval still requires internet when planning and transcription run locally.
 
-Gaming analysis requires a vision model, not a text-only planning model. Install one separately, for example `ollama pull llava:7b`, and choose its exact ID under **Settings → Gaming analysis provider**. Hardware requirements vary by model. The connection test checks vision support and makes a real small image request.
+Gaming analysis requires a vision model, not a text-only planning model. Install one separately, for example `ollama pull llava:7b`, and choose its exact ID in **Settings**. Hardware requirements vary by model. The connection test checks vision support and makes a real small image request.
 
 ## Launch the application
 
@@ -243,40 +292,21 @@ Vite proxies `/api` to `127.0.0.1:8000`. Change the proxy and launch commands to
 
 ## Using StreamCut Studio
 
-### Navigation and providers
+### Navigation and the five-step Highlight Finder
 
-The five tabs are **Manual Editor**, **AI Gaming Highlights**, **Vertical Shorts**, **Batch Export**, and **Settings**.
+The five tabs are **Manual Editor**, **AI Gaming Highlights**, **Vertical Shorts**, **Batch Export**, and **Settings**. Each has a short purpose description. Expand **How to use StreamCut Studio** for a short guide; complex controls stay in collapsible sections.
 
-Configure API keys only in the backend environment/root `.env`. Keys are not returned by the settings API, stored with analysis/queue data, or entered through the frontend. Settings exposes provider/model names and whether Gemini is configured, plus a connection test. A Gemini test requires approval for one small image request, which can consume paid quota.
-
-Implemented gaming-analysis adapters:
-
-- **Gemini:** timestamped JPEG frames and, when enabled, a bounded MP3 chunk per request through the Gen AI SDK. See Google's [image input](https://ai.google.dev/gemini-api/docs/image-understanding) and [audio input](https://ai.google.dev/gemini-api/docs/audio) documentation.
-- **Ollama:** an installed vision model through the [chat API](https://docs.ollama.com/api/chat). It receives frames and measured frame/audio activity. This adapter does not provide audio understanding or dialogue transcription. Text-only models are rejected for gaming analysis.
-
-Other provider adapters are not implemented. A compatible, accessible model must support the required modalities and structured output. Unsupported models fail visibly rather than producing substitute fake results.
-
-### AI Gaming Highlight Finder
-
-1. Load a completed YouTube video or upload an MP4, MKV, WebM, MOV, or M4V gameplay file. Previously loaded sources can be reused.
-2. Choose a mode:
-   - **Cinematic:** story/cutscene suggestions lasting 5–10 minutes. The source range must be at least five minutes.
-   - **Action:** supported fights, combat, chases, and other action evidence, with adjustable minimum/maximum length.
-   - **Shorts:** suggestions lasting 15–40 seconds, initially configured for 9:16 export.
-   - **Custom:** describe scenes, set minimum/maximum seconds, and choose up to 20 recommendations.
-   - **Manual:** open Manual Editor for the original editing cards, or add a local/YouTube clip manually in Batch Export.
-3. Optionally choose a smaller analysis range, another model, audio evidence, or proposed removals. Start with a short range to check quality and cost.
-4. Click **Check expected usage**. Review chunk/request count, frame count, and audio duration including overlap. Gemini requires explicit cloud approval before analysis. Prices/quotas depend on the provider/model; no monetary estimate is invented.
-5. Start analysis. Source progress comes from yt-dlp; analysis progress counts completed chunks. Cancellation stops active async task/subprocess work. In-flight provider usage may still be billed.
-6. Preview recommendations and edit their times, name, shape, quality, and metadata. Confirm descriptions and story boundaries against the source footage.
-7. Review proposed removals. Amber timeline regions are pending; red regions are approved; rejected regions are excluded. Approve only unwanted footage, preserving dialogue and cinematic pauses.
-8. Select clips and add them to **Batch Export**. Only approved, intersecting removal ranges are attached to each clip.
+1. **Load gameplay:** paste a YouTube link, upload MP4/MKV/WebM/MOV/M4V, or reuse a cached source.
+2. **Choose a mode:** Cinematic finds story/cutscene suggestions of 5–10 minutes (range must be at least 5 minutes); Action targets battles/chases with adjustable duration; Shorts uses 15–40 seconds and portrait export; Custom follows your scene instructions and duration.
+3. **Choose clips, duration and AI:** select up to 20 recommendations and an image-capable model. Advanced Settings holds the analysis range, audio evidence and removal proposals.
+4. **Find My Highlights:** the page automatically checks expected usage without generating AI content. Review listed tasks, request counts, evidence and costs/unknown pricing. Approve cloud usage, then click **Find My Highlights**. Progress reports actual source download and completed chunks; cancellation stops active async/subprocess work. In-flight provider requests can still be billed.
+5. **Review and export:** preview clips, check exact boundaries and scene descriptions, edit/copy each metadata field, choose quality/shape/preset and select clips for Batch Export. Proposed removals require approval: amber is pending, red is approved. Only approved intersecting cuts are queued. Precise times and metadata always need human review.
 
 ### Long videos and cached analysis
 
 YouTube sources are downloaded once in full to root `storage/sources/` for the new workflow. Local uploads are streamed to disk and deduplicated by content. Several-hour sources can require substantial disk space and an initial wait; this is not a streaming-only downloader.
 
-Analysis divides the selected range into overlapping chunks. Each chunk extracts explicit timestamped frames and measures frame differences and, when enabled, audio energy. Gemini also receives the chunk's audio when available. The original video file is not silently uploaded to the AI provider.
+Analysis divides the selected range into overlapping chunks. Each chunk extracts explicit timestamped frames and measures frame differences and, when enabled, audio energy. A cloud model receives native chunk audio only when that capability is advertised or explicitly verified; otherwise enabled audio evidence uses a local transcript. An optional transcript override can summarize it. The original video file is not silently uploaded to the AI provider.
 
 Every model observation/removal must cite supplied frame timestamps inside its own interval. Out-of-range/non-finite times and unsupplied frame references are rejected. Recommendations use validated observations and duration limits. Context can be added to meet a requested length; the selection reason identifies that addition for review.
 
@@ -284,9 +314,9 @@ Completed chunks are cached by source fingerprint, provider/model, and analysis 
 
 ### Shared batch export
 
-Queue up to 20 recommendations/manual clips. Customize each clip's name, times, 16:9/9:16 shape, resolution/fps, subtitles, fades, volume, and enhancement. Queued subtitles use local faster-whisper; this step does not silently invoke cloud transcription.
+Queue up to 20 recommendations/manual clips. Customize each clip's name, times, 16:9/9:16 shape, resolution/fps, subtitles, fades, volume, and enhancement. Queued subtitles use local faster-whisper; an explicitly configured advanced transcript model can additionally prepare spelling and consume cloud credits. Check Settings before exporting.
 
-**No Commentary Cinematic** resets automatic additions: original game audio, no subtitles/fades, and 1× zoom. Approved cuts remain explicit. Full-frame portrait layout preserves the game image/HUD over a blurred background; center cropping can hide characters or UI and needs review. Automatic subject tracking is not implemented.
+**No Commentary Cinematic Gaming** uses 16:9 and resets additions: original game audio, no subtitles/fades, and 1× zoom. **Vertical Gaming Shorts** selects 9:16, full-frame layout and the same original-audio defaults. **Custom Editing** keeps current choices. Presets preserve times, cuts and resolution; all controls remain editable. Full-frame portrait layout preserves the game image/HUD over a blurred background; center cropping can hide characters or UI and needs review. Automatic subject tracking is not implemented.
 
 The queue reuses the existing FFmpeg engines. Portrait clips first render the approved edit, then compose the phone layout and requested portrait subtitles. Audio content is retained unless you select cuts/fades/volume changes; MP4 export still encodes it as AAC.
 
@@ -325,7 +355,7 @@ Supported media uploads: videos (`mp4`, `mov`, `gif`, `webm`, `mkv`), pictures (
 - Vertical subtitles support highlighted phrases or single words, text/highlight colors, background boxes, and positions.
 - Horizontal transcription covers only requested subtitle windows. Vertical transcription covers the selected clip when enabled.
 - ASS subtitles are burned into videos rather than exported as a selectable subtitle track.
-- Cloud planning sends instructions to Gemini; cloud transcription uploads extracted audio slices. Choose local AI and local transcription to process those steps on your computer.
+- AI planning sends instructions to your saved editing provider/model. The original editors retain optional legacy Gemini speech recognition, which uploads audio slices and falls back to local Whisper on failure. Choose local speech recognition and leave transcript task overrides off to avoid cloud subtitle processing.
 
 ## Supported video resolutions
 
@@ -379,9 +409,13 @@ From `backend/`, with FFmpeg, ffprobe, and the virtual environment's Scripts dir
 
 Backend tests cover the existing APIs, subtitles, FFmpeg sample renders, enhancement presets, and vertical batches. New tests cover source uploads/deduplication/previews, long-video chunking, evidence/timestamp validation, metadata transport, cloud consent, vision-model requirements, cached retries, cancellation, queue recovery, partial failures/retry, ZIP metadata, and real mixed-aspect renders with audio/video timing checks.
 
-Frontend component tests use Vitest, Testing Library, and jsdom for timestamp controls, cinematic defaults, metadata editing/copying, cloud consent, removal approval, retry controls, and backend-only key configuration. Isolated tests do not replace visual browser testing or live provider evaluation.
+Frontend component tests use Vitest, Testing Library, and jsdom for timestamp controls, cinematic defaults, metadata editing/copying, cloud consent, removal approval, retry controls, in-app key save/show/hide/removal, independent provider/model switching, dynamic catalog search/refresh/manual IDs, unknown capabilities/prices, advanced task routing and presets. Isolated tests do not replace visual browser testing or live provider evaluation.
 
-During the 2.0 upgrade a public YouTube video was loaded, downloaded, and exported in both orientations using NVIDIA NVENC, with matching audio/video durations and a working ZIP. Live Gemini analysis was not tested because no backend key was configured; live Ollama analysis was not tested because its service/model was unavailable. Browser visual testing was blocked by a saved origin permission; no UI screenshots are included.
+The 2.1 upgrade adds mock-backed tests for all three cloud provider contracts, paginated discovery/caching, tri-state modalities/pricing, secure storage boundaries, redacted validation/errors, trusted local endpoints, signed task reviews, mixed Gemini analysis/OpenRouter metadata/OpenAI transcript routing, cache reuse and unchanged subtitle timings. The test suite uses an isolated memory vault and temporary preferences; it never reads/writes your real provider credentials.
+
+Release verification: **67 backend tests and 14 frontend component tests**, TypeScript/production build and npm dependency audit. Real FFmpeg integration tests cover mixed horizontal/portrait exports, approved cuts, audio/video timing, retry and ZIP metadata. A separate Windows Credential Manager round-trip verifies native save/read/delete using a unique disposable test entry. Live public OpenRouter discovery is checked without a key.
+
+No valid Gemini/OpenAI/OpenRouter keys or live Ollama service were available for end-to-end AI verification; generation results are tested with explicit test fixtures only. Production contains no fake-result fallback. Live model access, output quality, quota and billing still require testing with your own accounts. Browser visual verification was blocked by a saved origin permission; component tests/build do not replace a visual review. No screenshots are included because none could be verified. The earlier 2.0 release also verified a real public YouTube source and both orientations with NVENC and matching audio/video durations.
 
 ## Troubleshooting
 
@@ -390,7 +424,13 @@ During the 2.0 upgrade a public YouTube video was loaded, downloaded, and export
 | UI opens but API requests fail | Start Uvicorn on port 8000, inspect `/api/health`, and check the Vite proxy. |
 | `yt-dlp`, `ffmpeg`, or `ffprobe` not found | Check PATH in the backend terminal. Add `.venv/Scripts` as shown above; reopen terminals after system PATH changes. |
 | YouTube metadata/download fails | Check video access/restrictions and logs. Update yt-dlp in the virtual environment if necessary. |
-| Gemini key/model error | Replace the placeholder in root `.env`, then check model/API access in Settings. Restart after environment changes. |
+| Invalid key or permissions | Select the provider in Settings, replace/save its key and test the selected model. Check account/project access. |
+| Model list is empty/unavailable | Save the key first, refresh; check network/account permissions or enter an exact model ID and test it. |
+| Image support not verified | Run Image + text connection test; use a saved image-capable choice. Text-only models cannot inspect gameplay. |
+| Credits/quota/rate limit reached | Check provider billing/limits or wait. Choose any alternative yourself; no automatic model/provider switch occurs. |
+| OS credential store locked/unavailable | Unlock/fix your OS credential store, or configure an optional backend environment key. No plaintext key file is created. |
+| Settings returns 403 | Use the local app at its configured origin with the backend on loopback. Custom ports need explicit trusted origins. |
+| Usage review expired/changed | Review again after changing task models, capabilities, range or evidence settings; approve the updated tasks. |
 | Ollama connection/model error | Start Ollama at `OLLAMA_BASE_URL` and download the selected model. |
 | First subtitles are slow | A local Whisper model may be downloading/loading. Try a smaller model or `WHISPER_DEVICE=cpu` for GPU setup issues. |
 | Subtitle filter error | Confirm FFmpeg includes `ass`/libass. |
@@ -403,7 +443,7 @@ During the 2.0 upgrade a public YouTube video was loaded, downloaded, and export
 | Reload loses draft changes | Unsaved result edits/pending queue drafts are browser state. Latest analysis and submitted cinematic queues can be recovered; legacy vertical batch views are not persisted. |
 | Disk usage grows | Source sections and exports remain in root `storage/`. Manage those local files when no longer needed. |
 | Cinematic mode rejects short footage | It requires at least five minutes. Use Action, Shorts, or Custom for shorter sources/ranges. |
-| Vision model unavailable | Install/select an Ollama vision model, or configure an accessible multimodal Gemini model with structured output. |
+| Vision model unavailable | Install/select an Ollama vision model, or save/test an accessible image-capable Gemini/OpenRouter/OpenAI model that returns valid structured output. |
 | No recommended clips | The model found insufficient supported evidence. Try another mode/range; results are not invented to fill the requested count. |
 | Analysis fails midway | Check provider quota/model support and retry. Completed cached chunks are reused. |
 | Preview is slow | A local browser-compatible proxy is being generated/cached. Long/high-resolution segments can take time. |
@@ -423,4 +463,4 @@ The repository includes application source, tests, dependency manifests, the npm
 
 The `.gitignore` excludes actual environment files/credentials, installed dependencies, Python environments/caches, builds, logs, local databases, runtime media, archives, downloaded executables, and AI model weights. Ignoring files does not remove them from your computer.
 
-The app is designed for **local use**: its API has no user authentication and allows broad CORS access. Publishing source to GitHub does not deploy a hosted application. Keep the backend bound to localhost unless you add appropriate deployment controls. Use media you have permission to process.
+The app is designed for **local use**: its media/render API has no user authentication; AI configuration endpoints enforce trusted local access and CORS uses explicit local origins. Publishing source to GitHub does not deploy a hosted application. Keep the backend bound to localhost unless you add appropriate deployment controls. Use media you have permission to process.

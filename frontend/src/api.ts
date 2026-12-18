@@ -91,18 +91,13 @@ export async function generateEditPlan(params: {
   videoDuration?: number;
   availableTags: string[];
 }): Promise<ParsePromptResponse> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (params.geminiApiKey?.trim()) {
-    headers["X-Gemini-Api-Key"] = params.geminiApiKey.trim();
-  }
-  const res = await fetch("/api/plan", {
+  const headers: Record<string, string> = { "Content-Type": "application/json", "X-StreamCut-Client": "studio" };
+  const res = await fetch("/api/ai/plan", {
     method: "POST",
     headers,
     body: JSON.stringify({
       prompt: params.prompt,
-      ai_mode: params.aiMode,
-      gemini_model: params.geminiModel,
-      ollama_model: params.ollamaModel,
+      cloud_consent: true,
       video_duration: params.videoDuration,
       available_tags: params.availableTags,
     }),

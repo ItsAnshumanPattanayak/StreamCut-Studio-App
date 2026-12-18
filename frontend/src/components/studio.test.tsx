@@ -7,10 +7,12 @@ import { BatchExport } from "./BatchExport";
 import { StudioSettings } from "./StudioSettings";
 import { cinematicClip, type ClipMetadata, type SourceInfo } from "../studioTypes";
 import * as api from "../studioApi";
+import { settingsFixture, modelFixture } from "./aiTestFixtures";
 
 vi.mock("../studioApi", () => ({ loadSources: vi.fn(), loadYouTube: vi.fn(), uploadSource: vi.fn(),
   estimateAnalysis: vi.fn(), startAnalysis: vi.fn(), getAnalysis: vi.fn(), cancelAnalysis: vi.fn(),
-  createExport: vi.fn(), getExports: vi.fn(), retryExport: vi.fn(), providerInfo: vi.fn(), testProvider: vi.fn() }));
+  createExport: vi.fn(), getExports: vi.fn(), retryExport: vi.fn(), providerInfo: vi.fn(), testProvider: vi.fn(),
+  readAISettings: vi.fn(), listAIModels: vi.fn(), saveAIProvider: vi.fn(), saveAITasks: vi.fn(), removeAIKey: vi.fn() }));
 
 const source: SourceInfo = { id: "a".repeat(24), title: "Test gameplay", kind: "local", duration: 120, width: 1920, height: 1080, fps: 30, has_audio: true, ready: true };
 const metadata: ClipMetadata = { titles: ["Observed action", "A gameplay moment", "A scene worth keeping"], description: "A test description.", tags: ["gaming"], thumbnail_text: "ACTION", thumbnail_concept: "Frame from the actual clip", game_category: "Gaming", selection_reason: "Observed test evidence" };
@@ -19,6 +21,9 @@ beforeEach(() => {
   vi.resetAllMocks(); localStorage.clear();
   vi.mocked(api.loadSources).mockResolvedValue([source]);
   vi.mocked(api.getExports).mockResolvedValue([]);
+  vi.mocked(api.readAISettings).mockResolvedValue(settingsFixture());
+  vi.mocked(api.listAIModels).mockImplementation(async provider => ({ provider, models: [modelFixture(provider)], compatible_saved_models: [], cached_for_seconds: 300 }));
+  vi.mocked(api.estimateAnalysis).mockResolvedValue({ chunks: 1, frames: 8, audio_seconds: 0, provider_requests: 1, duration_seconds: 120, cached_source: true, warning: "Check provider billing", data_sent: "Frames", approval_id: "reviewed-tasks" });
   vi.mocked(api.providerInfo).mockResolvedValue({ gemini_configured: false, gemini_model: "vision", ollama_model: "local-vision", ollama: { reachable: false, models: [] }, chunk_seconds: 120, frames_per_chunk: 8, max_hours: 12, max_source_upload_mb: 20480 });
 });
 
@@ -71,11 +76,13 @@ it("requires an explicit usage review and cloud consent before starting analysis
   await user.selectOptions(await screen.findByLabelText("Or reuse a loaded video"), source.id);
   await user.click(screen.getByRole("button", { name: /Shorts/ }));
   expect(api.startAnalysis).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Check expected usage" }));
-  const start = await screen.findByRole("button", { name: "Find gaming highlights" });
+  const start = await screen.findByRole("button", { name: "Find My Highlights" });
   expect((start as HTMLButtonElement).disabled).toBe(true);
   await user.click(screen.getByLabelText(/I approve sending the described evidence/));
-  await user.click(start);
+  await user.click(screen.getByRole("button", { name: "Refresh usage review" }));
+  await waitFor(() => expect((screen.getByLabelText(/I approve sending the described evidence/) as HTMLInputElement).checked).toBe(false));
+  await user.click(screen.getByLabelText(/I approve sending the described evidence/));
+  await user.click(screen.getByRole("button", { name: "Find My Highlights" }));
   expect(api.startAnalysis).toHaveBeenCalledWith(expect.objectContaining({ mode: "shorts", cloud_consent: true, source_id: source.id }));
 });
 
@@ -107,13 +114,14 @@ it("queues only approved removals and preserves edited metadata", async () => {
   expect(onQueue.mock.calls[1][0][0].metadata.titles).toEqual(metadata.titles);
 });
 
-it("keeps API keys out of settings inputs and tests a real provider only after consent", async () => {
+it("never fills the key input with a saved secret and requires consent to test", async () => {
   vi.mocked(api.testProvider).mockResolvedValue({ ok: true, message: "Connected", test_result: "purple" });
-  const { container } = render(<StudioSettings choice={{ provider: "gemini", model: "vision" }} onChoice={vi.fn()} aiMode="gemini" onAiMode={vi.fn()} geminiModel="planner" onGeminiModel={vi.fn()} ollamaModel="local" onOllamaModel={vi.fn()} transcriber="auto" onTranscriber={vi.fn()} health={null} />);
-  expect(container.querySelector('input[type="password"]')).toBeNull();
-  const button = screen.getByRole("button", { name: "Test provider connection" }) as HTMLButtonElement;
+  render(<StudioSettings onSaved={vi.fn()} health={null} />);
+  await waitFor(() => expect((screen.getByLabelText("Available AI model") as HTMLSelectElement).value).toBe("vision"));
+  expect((screen.getByLabelText("Private API key") as HTMLInputElement).value).toBe("");
+  const button = screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement;
   expect(button.disabled).toBe(true);
-  fireEvent.click(screen.getByLabelText(/I approve one small image request/));
+  fireEvent.click(screen.getByLabelText(/Allow one small provider request/));
   fireEvent.click(button);
-  await waitFor(() => expect(api.testProvider).toHaveBeenCalledWith({ provider: "gemini", model: "vision" }, true));
+  await waitFor(() => expect(api.testProvider).toHaveBeenCalledWith({ provider: "gemini", model: "vision" }, true, "vision"));
 });

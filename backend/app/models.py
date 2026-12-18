@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 SubtitleStyle = Literal["gaming_pop", "karaoke_highlight", "neon_glow", "minimal_clean"]
 OverlayPosition = Literal["top-left", "top-right", "center", "bottom-right"]
 TransitionType = Literal["none", "fade", "crossfade"]
-AIMode = Literal["gemini", "ollama"]
+AIMode = Literal["gemini", "ollama", "openai", "openrouter"]
 OutputQualityPreset = Literal["1080p", "1080p60", "1440p", "1440p60", "4k", "4k60"]
 EnhancerTier = Literal["fast_studio", "neural_shader", "deep_ai"]
 DeepAIModel = Literal["realesr-animevideov3", "realesrgan-x4plus"]

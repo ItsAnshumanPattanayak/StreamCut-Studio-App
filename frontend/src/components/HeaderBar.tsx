@@ -15,9 +15,9 @@ export function HeaderBar({ activeTab, onChangeTab, health, queueCount = 0 }: {
     <div className="mx-auto max-w-[1600px] px-5 pt-4">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 shadow-lg shadow-violet-600/20"><Film size={23} /></div>
-          <div><p className="font-bold tracking-tight">StreamCut Studio <span className="text-violet-300">2.0</span></p><p className="text-[10px] uppercase tracking-[0.18em] text-slate-500">AI Cinematic Gaming Edition</p></div>
+          <div><p className="font-bold tracking-tight">StreamCut Studio <span className="text-violet-300">2.1</span></p><p className="text-[10px] uppercase tracking-[0.15em] text-slate-400">Multi-Provider AI · Made Simple</p></div>
         </div>
-        <span className={`text-xs inline-flex items-center gap-2 ${health ? "text-emerald-300" : "text-amber-300"}`}><span className="h-1.5 w-1.5 rounded-full bg-current" />{health ? `Local studio · ${health.encoder === "h264_nvenc" ? "NVIDIA GPU" : "CPU encoding"}` : "Waiting for backend"}</span>
+        <span className={`text-xs hidden sm:inline-flex items-center gap-2 ${health ? "text-emerald-300" : "text-amber-300"}`}><span className="h-1.5 w-1.5 rounded-full bg-current" />{health ? `Local studio · ${health.encoder === "h264_nvenc" ? "NVIDIA GPU" : "CPU encoding"}` : "Waiting for backend"}</span>
       </div>
       <nav aria-label="Studio navigation" className="mt-4 flex gap-1 overflow-x-auto">
         {tabs.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-current={activeTab === id ? "page" : undefined} onClick={() => onChangeTab(id)}

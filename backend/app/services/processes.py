@@ -6,8 +6,11 @@ from ..config import settings
 
 def safe_error(exc: Exception) -> str:
     text = str(exc)
-    if settings.gemini_api_key:
-        text = text.replace(settings.gemini_api_key, "[redacted]")
+    from .credential_vault import redact_known
+    text = redact_known(text)
+    for value in (settings.gemini_api_key, settings.openai_api_key, settings.openrouter_api_key):
+        if value:
+            text = text.replace(value, "[redacted]")
     text = re.sub(r"AIza[\w-]+|(?:gh[pousr]_|sk-)[\w-]+", "[redacted]", text)
     text = re.sub(r"(?i)(?:key|token|password)=([^\s&]+)", "credential=[redacted]", text)
     return text[:600]

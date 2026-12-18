@@ -1,4 +1,4 @@
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, UploadFile, Depends
 from fastapi.responses import FileResponse
 
 from .config import settings
@@ -9,24 +9,26 @@ from .services.gaming_analysis import analysis_manager, estimate
 from .services import gaming_provider
 from .services.source_store import source_store
 from .services.processes import safe_error
+from .services.credential_vault import credential_vault
+from .local_access import require_local_client
 
 
-router = APIRouter(prefix="/api", tags=["StreamCut 2.0"])
+router = APIRouter(prefix="/api", tags=["StreamCut Studio"])
 
 
 @router.get("/providers")
 async def providers():
-    return {"gemini_configured": bool(settings.gemini_api_key and settings.gemini_api_key != "your_gemini_api_key_here"),
+    return {"gemini_configured": bool(credential_vault.get("gemini")),
             "gemini_model": settings.gemini_analysis_model, "ollama_model": settings.ollama_vision_model,
             "ollama": await list_ollama_models(), "chunk_seconds": max(30, min(300, settings.analysis_chunk_seconds)),
             "frames_per_chunk": max(2, min(16, settings.analysis_frames_per_chunk)), "max_hours": settings.analysis_max_hours,
             "max_source_upload_mb": settings.max_source_upload_mb}
 
 
-@router.post("/providers/test")
+@router.post("/providers/test", dependencies=[Depends(require_local_client)])
 async def provider_test(req: ProviderTestRequest):
     try:
-        if req.provider == "gemini" and not req.cloud_consent:
+        if req.provider != "ollama" and not req.cloud_consent:
             raise ValueError("Approve the small cloud image request before testing this provider.")
         return await gaming_provider.test_connection(req)
     except Exception as exc:

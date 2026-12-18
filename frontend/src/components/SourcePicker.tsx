@@ -4,7 +4,7 @@ import { loadSources, loadYouTube, uploadSource } from "../studioApi";
 import type { SourceInfo } from "../studioTypes";
 import { formatSeconds } from "../types";
 
-export function SourcePicker({ source, onSource, disabled = false }: { source: SourceInfo | null; onSource: (s: SourceInfo) => void; disabled?: boolean }) {
+export function SourcePicker({ source, onSource, disabled = false, step }: { source: SourceInfo | null; onSource: (s: SourceInfo) => void; disabled?: boolean; step?: number }) {
   const [kind, setKind] = useState<"youtube" | "local">("youtube");
   const [url, setUrl] = useState("");
   const [sources, setSources] = useState<SourceInfo[]>([]);
@@ -21,7 +21,7 @@ export function SourcePicker({ source, onSource, disabled = false }: { source: S
     finally { setBusy(false); }
   };
   return <section className="studio-card space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold flex items-center gap-2"><Film size={18} className="text-violet-400" />1. Choose your gameplay video</h2>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold flex items-center gap-3">{step ? <span className="studio-step">{step}</span> : <Film size={18} className="text-violet-400" />}Load a gameplay video</h2>
       <div className="studio-segment">{(["youtube", "local"] as const).map(value => <button type="button" key={value} disabled={disabled || busy} aria-pressed={kind === value} onClick={() => setKind(value)} className={kind === value ? "active" : ""}>{value === "youtube" ? "YouTube link" : "Local video"}</button>)}</div>
     </div>
     {kind === "youtube" ? <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void load(); }}>

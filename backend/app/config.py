@@ -16,6 +16,8 @@ class Settings(BaseSettings):
 
     default_ai_mode: str = "gemini"
     gemini_api_key: str = ""
+    openai_api_key: str = ""
+    openrouter_api_key: str = ""
     gemini_planner_model: str = "gemini-3.5-flash-lite"
     gemini_transcribe_model: str = "gemini-3.5-transcribe"
 
@@ -31,6 +33,7 @@ class Settings(BaseSettings):
     analysis_frames_per_chunk: int = 8
     analysis_max_hours: int = 12
     ai_request_timeout: int = 180
+    ai_max_output_tokens: int = 8192
     max_source_upload_mb: int = 20480
 
     prefer_nvenc: bool = True
@@ -45,10 +48,12 @@ class Settings(BaseSettings):
     sources_dir: Path = STORAGE_DIR / "sources"
     analysis_cache_dir: Path = STORAGE_DIR / "analysis_cache"
     export_queue_dir: Path = STORAGE_DIR / "export_queue"
+    ai_settings_dir: Path = STORAGE_DIR / "private_settings"
+    trusted_origins: list[str] = ["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173", "http://[::1]:5173"]
 
     def ensure_dirs(self) -> None:
         for path in (self.uploads_dir, self.downloads_dir, self.outputs_dir, self.temp_dir,
-                     self.sources_dir, self.analysis_cache_dir, self.export_queue_dir):
+                     self.sources_dir, self.analysis_cache_dir, self.export_queue_dir, self.ai_settings_dir):
             path.mkdir(parents=True, exist_ok=True)
 
 
