@@ -40,7 +40,7 @@ Turn YouTube livestreams and local gameplay recordings into cinematic videos, ac
 | Frontend | React 19, TypeScript, Vite 6, Tailwind CSS 4, Lucide icons |
 | Backend | Python, FastAPI, Uvicorn, Pydantic 2, HTTPX |
 | Video processing | FFmpeg, ffprobe, ASS subtitles, Pillow |
-| Source retrieval | yt-dlp command line tool |
+| Source retrieval | Backend Python yt-dlp module with default extras/EJS and a supported JavaScript runtime |
 | Cloud AI integration | Google Gen AI SDK; official OpenAI Responses and OpenRouter Chat APIs via HTTPX |
 | Private credentials | Windows Credential Manager (native Win32); supported secure OS keyring on other platforms |
 | Local AI | Ollama for planning; faster-whisper for transcription |
@@ -119,7 +119,7 @@ StreamCut-Studio-App/
 
 - **Windows 10/11**, with PowerShell for these instructions.
 - **Python 3.11 or newer**, with pip. Dependency wheels vary by Python version; a broadly supported Python release is easiest to set up.
-- **Node.js 20 or newer** and npm. Use a Node release supported by the installed Vite version.
+- **Node.js 22 or newer** and npm for the frontend and yt-dlp's YouTube JavaScript support. Use a supported Node LTS release.
 - **Git** for cloning.
 - **FFmpeg and ffprobe on PATH**, with H.264 encoding, AAC audio, and the `ass`/libass subtitle filter. NVENC and Vulkan/libplacebo support are optional.
 - Internet for installation, YouTube downloads, cloud AI, and initial local model/tool downloads.
@@ -165,11 +165,11 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ~~~
 
-Activation is optional when using the environment's Python directly. The backend launches `yt-dlp` by executable name, so add the environment's Scripts directory to this terminal's PATH:
+Activation is optional when using the environment's Python directly. The backend always launches **its own interpreter with `-m yt_dlp`**, ignoring unrelated system executables. FFmpeg/ffprobe and a supported JavaScript runtime must be discoverable on the backend PATH. Check the installed downloader with:
 
 ~~~powershell
 $env:Path = "$((Resolve-Path .\.venv\Scripts).Path);$env:Path"
-yt-dlp --version
+.\.venv\Scripts\python.exe -m yt_dlp --version
 ~~~
 
 Alternatively, activate it with `.\.venv\Scripts\Activate.ps1` if your PowerShell policy permits activation. Activation also updates PATH for that terminal.
@@ -324,7 +324,7 @@ Progress comes from rendering callbacks. Remaining time for the active render ph
 
 ### Horizontal video
 
-1. Choose **Manual Editor**, paste a YouTube link, and click **Load video**.
+1. Choose **Manual Editor**. Use **YouTube link** and **Load video**, or choose **Local / OBS recording** and load an MP4, MKV, MOV, WebM or M4V file. Local recordings are copied to ignored local storage and can be reused; no YouTube download is made. All editing, subtitles, media overlays and GPU export tools use the existing pipeline.
 2. Enter times as `hours:minutes:seconds`. For example, `01:32:16` means 1 hour, 32 minutes, 16 seconds into the original video.
 3. Optionally add subtitles and choose their style. Click **Review this selection**.
 4. Review the summary and timeline. Optional editing tools let you remove sections, insert clips, add overlays, and adjust zoom, speed, fades, and volume.
@@ -413,7 +413,7 @@ Frontend component tests use Vitest, Testing Library, and jsdom for timestamp co
 
 The 2.1 upgrade adds mock-backed tests for all three cloud provider contracts, paginated discovery/caching, tri-state modalities/pricing, secure storage boundaries, redacted validation/errors, trusted local endpoints, signed task reviews, mixed Gemini analysis/OpenRouter metadata/OpenAI transcript routing, cache reuse and unchanged subtitle timings. The test suite uses an isolated memory vault and temporary preferences; it never reads/writes your real provider credentials.
 
-Release verification: **67 backend tests and 14 frontend component tests**, TypeScript/production build and npm dependency audit. Real FFmpeg integration tests cover mixed horizontal/portrait exports, approved cuts, audio/video timing, retry and ZIP metadata. A separate Windows Credential Manager round-trip verifies native save/read/delete using a unique disposable test entry. Live public OpenRouter discovery is checked without a key.
+Current verification: **79 backend tests and 19 frontend component tests**, TypeScript/production build and npm dependency audit. Real FFmpeg integration tests cover mixed horizontal/portrait exports, local Manual Editor input, approved cuts, audio/video timing, retry and ZIP metadata. The earlier 2.1 release also verified a native Windows Credential Manager round-trip and live public OpenRouter discovery.
 
 No valid Gemini/OpenAI/OpenRouter keys or live Ollama service were available for end-to-end AI verification; generation results are tested with explicit test fixtures only. Production contains no fake-result fallback. Live model access, output quality, quota and billing still require testing with your own accounts. Browser visual verification was blocked by a saved origin permission; component tests/build do not replace a visual review. No screenshots are included because none could be verified. The earlier 2.0 release also verified a real public YouTube source and both orientations with NVENC and matching audio/video durations.
 
@@ -422,8 +422,8 @@ No valid Gemini/OpenAI/OpenRouter keys or live Ollama service were available for
 | Problem | What to check |
 | --- | --- |
 | UI opens but API requests fail | Start Uvicorn on port 8000, inspect `/api/health`, and check the Vite proxy. |
-| `yt-dlp`, `ffmpeg`, or `ffprobe` not found | Check PATH in the backend terminal. Add `.venv/Scripts` as shown above; reopen terminals after system PATH changes. |
-| YouTube metadata/download fails | Check video access/restrictions and logs. Update yt-dlp in the virtual environment if necessary. |
+| Downloader, FFmpeg or ffprobe not found | Install backend requirements in its own environment; check `python -m yt_dlp --version`. Put FFmpeg/ffprobe and Node 22+ on the backend PATH and restart. A system `yt-dlp.exe` version is irrelevant to the app. |
+| YouTube metadata/download fails or HTTP 403 | See the download reliability guide below. Check Settings → Check for yt-dlp Updates; use your original local recording when a source is restricted. |
 | Invalid key or permissions | Select the provider in Settings, replace/save its key and test the selected model. Check account/project access. |
 | Model list is empty/unavailable | Save the key first, refresh; check network/account permissions or enter an exact model ID and test it. |
 | Image support not verified | Run Image + text connection test; use a saved image-capable choice. Text-only models cannot inspect gameplay. |
@@ -447,6 +447,54 @@ No valid Gemini/OpenAI/OpenRouter keys or live Ollama service were available for
 | No recommended clips | The model found insufficient supported evidence. Try another mode/range; results are not invented to fill the requested count. |
 | Analysis fails midway | Check provider quota/model support and retry. Completed cached chunks are reused. |
 | Preview is slow | A local browser-compatible proxy is being generated/cached. Long/high-resolution segments can take time. |
+
+## YouTube download reliability and local recordings
+
+The downloader uses the Python environment running the backend (`sys.executable -m yt_dlp`), not a bare `yt-dlp` command from PATH. During this fix, the machine had a system executable reporting **2026.08.19**, a separate backend package reporting **2026.12.06**, and no backend EJS package. The commands were resolving the old system executable. The backend package was updated from the official PyPI project to **2026.12.12** with its default extras, including **yt-dlp-ejs 0.9.0**. The global executable is left untouched and is now ignored.
+
+The fresh baseline began transferring the user's video rather than reproducing the earlier 403; that diagnostic was stopped after 100 seconds and is not reported as a completed download. An expired media URL was not proven as the original cause. The confirmed defect was the uncontrolled downloader executable/version; stale dependencies and remote FFmpeg section delivery can also make these failures intermittent.
+
+### Runtime, formats and fresh URLs
+
+- Install backend requirements with `yt-dlp[default]`, which includes the project's EJS support. The backend explicitly enables an installed Node runtime. Current yt-dlp guidance requires **Node 22+**; yt-dlp also supports Deno through its normal discovery. See the official [EJS setup guide](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+- Every attempt passes the original YouTube page URL to a new yt-dlp process. The app does not save or reuse signed media URLs, use `--load-info-json`, or pass cached media URLs directly into FFmpeg. User yt-dlp config files are ignored so they cannot silently alter behavior.
+- Downloads prefer MP4 video + M4A audio, with bounded alternative video/audio formats. `YOUTUBE_SOURCE_HEIGHT` defaults to **1080** independently of final export resolution. A 60 fps export prefers an available 60 fps source; it does not raise the source-resolution cap or guarantee native source fps. There is no uncapped `/best` alternative.
+- FFmpeg and ffprobe are required. Installed FFmpeg **9.0.2** decoded the tested source and created H.264/AAC output. Section downloads retain keyframe processing, and downloaded media is probed before reporting success.
+- Temporary transfer/403/time-out failures get **at most two application attempts**, each with fresh extraction and a distinct output file. yt-dlp request/fragment/extractor retries are also bounded to one. Permanent access errors stop without repeated attempts. A total download timeout defaults to **1800 seconds**, configurable with `YOUTUBE_DOWNLOAD_TIMEOUT`; cancellation terminates the downloader and its FFmpeg child on Windows.
+- Technical output handles newline and carriage-return FFmpeg progress. Normal errors give practical next steps. Technical details remain collapsed and are redacted for signed URLs, credentials, authentication headers, IP addresses and network host identifiers.
+
+### Full-video fallback requires approval
+
+After an eligible section failure, Manual Editor offers **Try a full-video download and local trim**. Check the ownership/permission and full-download approval box, then click **Retry with approved full-video fallback**. The backend defaults this permission to false. A retry first attempts the section again; only an eligible repeated failure triggers a normal full-source download, validation and local FFmpeg trim. Successful full sources are cached for reuse. Long livestreams can require substantial bandwidth, disk space and time.
+
+Vertical Shorts has the same explicit per-link permission in **YouTube download options**, defaulting off. A new link requires its own approval. Full-source analysis/export in Highlights and Batch Export continues to use the shared source cache.
+
+The fallback does not bypass access restrictions. No browser cookies, login tokens, proxy rotation, geo bypass or DRM workarounds are introduced. Private, removed, members-only, region/age-gated or otherwise unavailable content may remain unavailable. Use your original authorized OBS/local recording in Manual Editor instead. A full-source fallback is not guaranteed to solve an HTTP 403.
+
+### Check and update the correct installation
+
+Open **Settings → YouTube downloader → Check for yt-dlp Updates**. This contacts the official [yt-dlp PyPI project](https://pypi.org/project/yt-dlp/), compares the backend package against the latest stable version, and shows Node/EJS/FFmpeg information. It never installs software automatically. Expand **Tool details & update instructions** for commands.
+
+From the project root, stop the backend, update its environment, then restart:
+
+~~~powershell
+.\backend\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple --upgrade "yt-dlp[default]"
+.\backend\.venv\Scripts\python.exe -m yt_dlp --version
+~~~
+
+If the environment was created without pip, use uv:
+
+~~~powershell
+uv pip install --python backend/.venv/Scripts/python.exe --index-url https://pypi.org/simple --upgrade "yt-dlp[default]"
+~~~
+
+Do not assume `yt-dlp --version` checks the backend: it can resolve another system installation. Updating the backend package and reloading the source are the first steps; source/account access still matters.
+
+### Live test for this fix
+
+The user-authorized livestream [cuw7NQtJioc](https://www.youtube.com/live/cuw7NQtJioc), **00:04:40–00:10:25**, actually downloaded with the updated backend module. ffprobe confirmed **345.000 seconds for both H.264 video and AAC audio, zero start offsets, 1920×1080 and 60 fps**. Decoding checks passed at the beginning and end. No full-video fallback, cookies or access bypass was used. The clip remains in ignored local `storage/downloads/`, not GitHub. Availability can change; this is a verified test result, not a guarantee for future requests.
+
+Automated tests cover one fresh retry, permanent-access refusal, no full fallback without approval, authorized fallback/local trimming with audio, long FFmpeg progress output, redacted diagnostics, trusted update checks, and real Manual Editor rendering from a local recording without YouTube calls. Full-livestream fallback was not needed; that path was tested with an isolated sample and mocked download failure.
 
 ## Analysis limitations
 

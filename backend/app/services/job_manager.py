@@ -26,7 +26,7 @@ from .enhancer import get_preset_spec
 from .ffmpeg_engine import detect_video_encoder, render_video
 from .transcriber import transcribe_subtitle_windows
 from .vertical_engine import get_vertical_dimensions, render_vertical_video
-from .youtube import download_video_section
+from .youtube import download_video_section, DownloadError, trim_local_section
 from .processes import safe_error
 
 
@@ -42,6 +42,7 @@ class JobRecord:
     enhancer_used: Optional[str] = None
     quality_preset: Optional[str] = None
     error: Optional[str] = None
+    full_download_available: bool = False
     logs: list[str] = field(default_factory=list)
     subscribers: list[asyncio.Queue] = field(default_factory=list)
 
@@ -57,7 +58,8 @@ class JobRecord:
             enhancer_used=self.enhancer_used,
             quality_preset=self.quality_preset,
             error=self.error,
-            logs=list(self.logs[-50:]),
+            full_download_available=self.full_download_available,
+            logs=[safe_error(RuntimeError(line)) for line in self.logs[-50:]],
         )
 
 
@@ -135,7 +137,7 @@ class JobManager:
         if message is not None:
             job.message = message
         if log:
-            job.logs.append(log)
+            job.logs.append(safe_error(RuntimeError(log)))
         self._emit(job)
 
     async def subscribe(self, job_id: str) -> AsyncGenerator[str, None]:
@@ -231,6 +233,7 @@ class JobManager:
                 job_id=job.job_id,
                 progress_callback=on_dl_progress,
                 prefer_60fps=prefer_60fps,
+                allow_full_download=req.allow_full_download,
             )
             self._update_job(
                 job,
@@ -340,6 +343,9 @@ class JobManager:
             )
 
         except Exception as exc:
+            job.full_download_available = isinstance(exc, DownloadError) and exc.fallback_allowed and not req.allow_full_download
+            if isinstance(exc, DownloadError):
+                job.logs.extend(exc.technical.splitlines())
             job.error = safe_error(exc)
             self._update_job(
                 job,
@@ -394,14 +400,22 @@ class JobManager:
                     )
                 )
 
-            downloaded_path = await download_video_section(
-                url=req.url,
-                start_seconds=dl_start,
-                end_seconds=dl_end,
-                job_id=job.job_id,
-                progress_callback=on_dl_progress,
-                prefer_60fps=prefer_60fps,
-            )
+            if req.source_id:
+                from .source_store import source_store
+                media = source_store.media_path(req.source_id)
+                if media is None:
+                    raise ValueError("Local source is unavailable. Upload it again.")
+                downloaded_path = await trim_local_section(media, dl_start, dl_end, settings.downloads_dir / f"{job.job_id}_local.mp4")
+            else:
+                downloaded_path = await download_video_section(
+                    url=req.url,
+                    start_seconds=dl_start,
+                    end_seconds=dl_end,
+                    job_id=job.job_id,
+                    progress_callback=on_dl_progress,
+                    prefer_60fps=prefer_60fps,
+                    allow_full_download=req.allow_full_download,
+                )
             self._update_job(
                 job,
                 stage="downloading",
@@ -511,6 +525,9 @@ class JobManager:
             )
 
         except Exception as exc:
+            job.full_download_available = isinstance(exc, DownloadError) and exc.fallback_allowed and not req.allow_full_download
+            if isinstance(exc, DownloadError):
+                job.logs.extend(exc.technical.splitlines())
             job.error = safe_error(exc)
             self._update_job(
                 job,

@@ -6,7 +6,6 @@ import math
 import uuid
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlparse
 
 from fastapi import UploadFile
 
@@ -14,17 +13,7 @@ from ..config import settings
 from ..gaming_models import SourceInfo
 from .ffmpeg_engine import probe_media
 from .processes import run_process
-from .youtube import fetch_video_metadata
-
-
-def validate_youtube_url(url: str) -> str:
-    parsed = urlparse(url.strip())
-    host = (parsed.hostname or "").lower()
-    if parsed.scheme not in ("https", "http") or not (host == "youtu.be" or host == "youtube.com" or host.endswith(".youtube.com")):
-        raise ValueError("Use a YouTube video link, or upload a local video.")
-    if parsed.username or parsed.password:
-        raise ValueError("Video links must not contain credentials.")
-    return url.strip()
+from .youtube import fetch_video_metadata, validate_youtube_url, download_source_full
 
 
 class SourceStore:
@@ -125,40 +114,12 @@ class SourceStore:
             if source.kind != "youtube" or not source.url:
                 raise ValueError("Cached source is unavailable. Upload it again.")
             folder = self.folder(source_id)
-            # Download to a distinct name; only successful, probed downloads become reusable.
-            target = folder / "download.%(ext)s"
-            proc = await asyncio.create_subprocess_exec(
-                "yt-dlp", "--no-playlist", "--newline", "--no-warnings",
-                "--progress-template", "download:%(progress._percent_str)s",
-                "-f", "bestvideo[height<=1080]+bestaudio/best[height<=1080]",
-                "--merge-output-format", "mp4", "-o", str(target), "--", source.url,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-            )
-            try:
-                assert proc.stdout
-                async for raw in proc.stdout:
-                    line = raw.decode("utf-8", errors="replace").strip()
-                    if line.startswith("download:") and progress:
-                        try:
-                            progress(float(line.split(":", 1)[1].strip().rstrip("%")), "Downloading reusable source")
-                        except ValueError:
-                            pass
-                await proc.wait()
-                if proc.returncode:
-                    raise RuntimeError("YouTube download failed. Check video access, yt-dlp, FFmpeg, disk space, and network; retry to resume.")
-            except asyncio.CancelledError:
-                if proc.returncode is None:
-                    proc.kill()
-                    await proc.wait()
-                raise
-            files = [p for p in folder.glob("download.*") if p.suffix.lower() in {".mp4", ".mkv", ".webm"}]
-            if not files:
-                raise RuntimeError("The downloader did not produce a usable video.")
-            info = await asyncio.to_thread(probe_media, files[0])
+            media = await download_source_full(source.url, folder, progress)
+            info = await asyncio.to_thread(probe_media, media)
             if not info.has_video or info.duration <= 0 or not math.isfinite(info.duration):
                 raise RuntimeError("The downloaded source could not be validated.")
-            path = folder / ("video" + files[0].suffix)
-            files[0].replace(path)
+            path = folder / ("video" + media.suffix)
+            media.replace(path)
             source.width, source.height, source.fps = info.width, info.height, info.fps
             source.duration, source.has_audio, source.ready = info.duration, info.has_audio, True
             self.save(source)

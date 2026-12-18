@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     ai_request_timeout: int = 180
     ai_max_output_tokens: int = 8192
     max_source_upload_mb: int = 20480
+    youtube_source_height: int = 1080
+    youtube_download_timeout: int = 1800
 
     prefer_nvenc: bool = True
     max_upload_mb: int = 500

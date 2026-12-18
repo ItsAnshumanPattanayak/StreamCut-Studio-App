@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { deleteMedia, fetchHealth, fetchMetadata, generateEditPlan, listMedia, renameMedia, startRenderJob, startVerticalBatch, fetchVerticalBatch, uploadMedia } from "./api";
+import { FullDownloadFallback } from "./components/FullDownloadFallback";
+import { ManualSourcePanel } from "./components/ManualSourcePanel";
 import { QuickEditPanel } from "./components/QuickEditPanel";
 import { EditPlanPreview } from "./components/EditPlanPreview";
 import { ExportQualityPanel } from "./components/ExportQualityPanel";
@@ -12,9 +14,10 @@ import { VerticalShortsPanel } from "./components/VerticalShortsPanel";
 import { GamingHighlights } from "./components/GamingHighlights";
 import { BatchExport } from "./components/BatchExport";
 import { StudioSettings } from "./components/StudioSettings";
-import type { AISettings, ExportClip, ProviderChoice } from "./studioTypes";
+import type { AISettings, ExportClip, ProviderChoice, SourceInfo } from "./studioTypes";
 import { readAISettings } from "./studioApi";
 import { StudioGuide } from "./components/StudioGuide";
+import { formatSeconds } from "./types";
 import type { AIMode, EditPlan, EnhancerHealth, ExportConfig, HealthInfo, JobStatus, MediaAsset, StudioTab, VerticalRenderPayload, VerticalBatchStatus, VideoMetadata } from "./types";
 
 export default function App() {
@@ -30,6 +33,8 @@ export default function App() {
   const [pendingClips, setPendingClips] = useState<ExportClip[]>([]);
   const [workspaceNotice, setWorkspaceNotice] = useState("");
   const [transcribeBackend, setTranscribeBackend] = useState<"auto" | "gemini" | "faster_whisper">("auto");
+  const [manualMode, setManualMode] = useState<"youtube" | "local">("youtube");
+  const [manualSource, setManualSource] = useState<SourceInfo | null>(null);
   const [url, setUrl] = useState("");
   const sourceRef = useRef("");
   const [metadata, setMetadata] = useState<VideoMetadata | null>(null);
@@ -48,6 +53,8 @@ export default function App() {
   const [verticalBatch, setVerticalBatch] = useState<VerticalBatchStatus | null>(null);
   const [verticalError, setVerticalError] = useState<string | null>(null);
   const sseRef = useRef<EventSource | null>(null);
+  const manualMetadata: VideoMetadata | null = manualMode === "local" ? (manualSource ? { id: manualSource.id, url: "", title: manualSource.title, duration: manualSource.duration, duration_formatted: formatSeconds(manualSource.duration), thumbnail: null, uploader: "Local recording", is_live: false, was_live: false } : null) : metadata;
+  const manualReady = manualMode === "local" ? !!manualSource : !!url.trim();
   const applyAISettings = (data: AISettings) => {
     setAnalysisChoice(data.advanced && data.tasks.analysis ? data.tasks.analysis : data.default);
     setAiMode(data.default.provider);
@@ -115,21 +122,21 @@ export default function App() {
   const handleGeneratePlan = async () => {
     setParsing(true); setParseError(null);
     try {
-      const result = await generateEditPlan({ prompt, aiMode, geminiModel, ollamaModel, geminiApiKey, videoDuration: metadata?.duration, availableTags: assets.map(a => a.tag) });
+      const result = await generateEditPlan({ prompt, aiMode, geminiModel, ollamaModel, geminiApiKey, videoDuration: manualMetadata?.duration, availableTags: assets.map(a => a.tag) });
       setEditPlan(result.edit_plan); setWarnings(result.warnings); setLastModelInfo(`Planned with ${result.mode_used}`);
     } catch (e) { setParseError(e instanceof Error ? e.message : "Could not plan these edits"); }
     finally { setParsing(false); }
   };
   const handleCreateBlankPlan = () => {
     setParseError(null); setWarnings([]);
-    setEditPlan({ title: "My highlight", trim_range: { start: "00:00:00", end: metadata?.duration_formatted || "00:10:00" }, cut_segments: [], subtitle_windows: [], meme_insertions: [], overlays: [], zoom_effects: [], speed_segments: [], fade_config: { fade_in_duration: 0.4, fade_out_duration: 0.4, crossfade_cuts: false, crossfade_duration: 0.4 }, audio_config: { normalize_loudnorm: true, volume_boost_db: 0, target_lufs: -14 } });
+    setEditPlan({ title: "My highlight", trim_range: { start: "00:00:00", end: manualMetadata?.duration_formatted || "00:10:00" }, cut_segments: [], subtitle_windows: [], meme_insertions: [], overlays: [], zoom_effects: [], speed_segments: [], fade_config: { fade_in_duration: 0.4, fade_out_duration: 0.4, crossfade_cuts: false, crossfade_duration: 0.4 }, audio_config: { normalize_loudnorm: true, volume_boost_db: 0, target_lufs: -14 } });
   };
-  const handleRender = async () => {
+  const handleRender = async (allowFullDownload = false) => {
     if (!editPlan) return;
-    if (!url.trim()) { setParseError("Add a YouTube video link in step 1 before creating your video."); return; }
+    if (!manualReady) { setParseError("Load a local recording or YouTube video in step 1 before creating your video."); return; }
     sseRef.current?.close();
     try {
-      const initial = await startRenderJob({ url: url.trim(), editPlan, aiMode, geminiApiKey, transcribeBackend, ollamaModel, videoDuration: metadata?.duration, exportConfig });
+      const initial = await startRenderJob({ url: manualMode === "youtube" ? url.trim() : "", sourceId: manualMode === "local" ? manualSource?.id : undefined, allowFullDownload, editPlan, aiMode, geminiApiKey, transcribeBackend, ollamaModel, videoDuration: manualMetadata?.duration, exportConfig });
       setJob(initial);
       const es = new EventSource(`/api/jobs/${initial.job_id}/events`);
       sseRef.current = es;
@@ -171,26 +178,28 @@ export default function App() {
     <main className={`mx-auto max-w-[1600px] px-5 py-5 ${activeTab === "horizontal" ? "" : "hidden"}`}>
       <div className="mb-5 rounded-xl border border-violet-500/20 bg-violet-500/5 p-5">
         <h2 className="text-xl font-bold">Make a highlight video</h2>
-        <p className="mt-1 text-sm text-slate-400">Add a video link → Choose the part to keep → Review and create → Download</p>
+        <p className="mt-1 text-sm text-slate-400">Load a YouTube video or local recording. Choose the part to keep, review your edits, then create and download.</p>
       </div>
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div className="space-y-5 xl:col-span-4">
-          <LivestreamPanel url={url} onChangeUrl={changeUrl} metadata={metadata} onFetchMetadata={handleFetchMetadata} loading={metaLoading} error={metaError} />
+          <ManualSourcePanel mode={manualMode} onMode={setManualMode} source={manualSource} onSource={setManualSource} disabled={isRendering}><LivestreamPanel url={url} onChangeUrl={changeUrl} metadata={metadata} onFetchMetadata={handleFetchMetadata} loading={metaLoading} error={metaError} /></ManualSourcePanel>
           <details className="rounded-xl border border-slate-800 p-3"><summary className="cursor-pointer text-sm text-slate-300">Add pictures, sounds, or meme clips (optional)</summary>
             <MediaTray assets={assets} onUpload={handleUploadMedia} onRename={handleRenameMedia} onDelete={handleDeleteMedia} onInsertTag={tag => setPrompt(p => `${p.trimEnd()} ${tag}`)} />
           </details>
         </div>
         <div className="space-y-5 xl:col-span-8">
-          <QuickEditPanel metadata={metadata} disabled={isRendering} onCreate={plan => { setEditPlan(plan); setWarnings([]); setParseError(null); }} />
+          <QuickEditPanel metadata={manualMetadata} disabled={isRendering} onCreate={plan => { setEditPlan(plan); setWarnings([]); setParseError(null); }} />
           <details className="rounded-xl border border-slate-800 p-3"><summary className="cursor-pointer text-sm text-slate-300">Describe extra edits with AI (optional)</summary>
             <PromptEditor prompt={prompt} onChangePrompt={setPrompt} assets={assets} onGeneratePlan={handleGeneratePlan} onCreateBlankPlan={handleCreateBlankPlan} parsing={parsing} error={parseError} lastModelInfo={lastModelInfo} />
           </details>
           {parseError && <p role="alert" className="text-sm text-rose-300">{parseError}</p>}
-          {editPlan && <EditPlanPreview plan={editPlan} onChangePlan={setEditPlan} assets={assets} warnings={warnings} onRender={handleRender} renderingDisabled={isRendering || !url.trim()} />}
+          {editPlan && <EditPlanPreview plan={editPlan} onChangePlan={setEditPlan} assets={assets} warnings={warnings} onRender={() => handleRender()} renderingDisabled={isRendering || !manualReady} />}
           <details className="rounded-xl border border-slate-800 p-3"><summary className="cursor-pointer text-sm text-slate-300">Video quality (optional • defaults to 1080p)</summary>
             <ExportQualityPanel exportConfig={exportConfig} onChangeExportConfig={setExportConfig} enhancerHealth={enhancerHealth} onUpdateEnhancerHealth={setEnhancerHealth} presets={health?.quality_presets ?? []} editPlan={editPlan} />
           </details>
           <RenderExportPanel job={job} />
+          <FullDownloadFallback available={manualMode === "youtube" && job?.stage === "error" && !!job.full_download_available} url={url} disabled={!manualReady || isRendering} onRetry={() => handleRender(true)} />
+
         </div>
       </div>
     </main>

@@ -4,6 +4,7 @@ import { readAISettings, removeAIKey, saveAIProvider, saveAITasks, testProvider 
 import type { AISettings, AITask, ProviderChoice, ProviderId } from "../studioTypes";
 import type { HealthInfo } from "../types";
 import { AIModelPicker, AI_PROVIDERS } from "./AIModelPicker";
+import { DownloaderSettings } from "./DownloaderSettings";
 
 const TASKS: { id: AITask; title: string; help: string }[] = [
   { id: "analysis", title: "Gameplay & cutscene analysis", help: "Needs an image-capable model. This becomes the default choice on the Highlights page." },
@@ -100,6 +101,7 @@ export function AISettingsPanel({ health, onSaved, transcriber = "auto", onTrans
         <section className="studio-card space-y-2"><h2 className="font-semibold">Video processing</h2><p className="studio-help">Encoder: {health?.encoder || "Waiting for backend"}. All existing resolutions, frame rates, manual editing and optional GPU enhancement controls remain in the editors.</p></section>
       </aside>
     </div>
+    <DownloaderSettings />
     {message && <p role="status" className="studio-success">{message}</p>}{error && <p role="alert" className="studio-error">{error}</p>}
     <details className="studio-card"><summary className="cursor-pointer font-semibold">Advanced Settings · different models for different tasks</summary><div className="mt-5 space-y-5">
       <p className="studio-help">Most users can leave this off. Separate metadata or transcript models can add API requests; Highlights lists them before you approve usage.</p>

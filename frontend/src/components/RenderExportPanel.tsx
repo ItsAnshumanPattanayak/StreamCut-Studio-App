@@ -115,9 +115,9 @@ export function RenderExportPanel({ job, orientation = "horizontal" }: Props) {
       {job.stage === "error" && job.error ? (
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
           <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-          <pre className="whitespace-pre-wrap font-mono text-[11px]">
+          <p className="whitespace-pre-wrap text-sm leading-relaxed">
             {job.error}
-          </pre>
+          </p>
         </div>
       ) : null}
 

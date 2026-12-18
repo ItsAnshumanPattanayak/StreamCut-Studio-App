@@ -1,5 +1,6 @@
 """Cancellable subprocesses for media preparation and provider-safe errors."""
 import asyncio
+import ipaddress
 import re
 from ..config import settings
 
@@ -13,6 +14,18 @@ def safe_error(exc: Exception) -> str:
             text = text.replace(value, "[redacted]")
     text = re.sub(r"AIza[\w-]+|(?:gh[pousr]_|sk-)[\w-]+", "[redacted]", text)
     text = re.sub(r"(?i)(?:key|token|password)=([^\s&]+)", "credential=[redacted]", text)
+    text = re.sub(r"(?:https?|tcp|udp|tls|socks5?|ftp|rtmps?)://[^\s<>\"']+", "[URL redacted]", text)
+    text = re.sub(r"(?i)\b(?:authorization|cookie|set-cookie|proxy-authorization)\s*[:=][^\r\n]+", "[authentication redacted]", text)
+    text = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "[IP redacted]", text)
+    def redact_ipv6(match):
+        try:
+            ipaddress.ip_address(match[0])
+            return "[IP redacted]"
+        except ValueError:
+            return match[0]
+    text = re.sub(r"(?i)\b(?:[0-9a-f]{1,4}:){2,}[0-9a-f:]+(?:%\w+)?", redact_ipv6, text)
+    text = re.sub(r"(?i)\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|test|local|lan)\b", "[host redacted]", text)
+    text = re.sub(r"(?i)\b(?:proxy|hostname|host|ip|address)\s*[:=]\s*[^\s,;]+", "[network identifier redacted]", text)
     return text[:600]
 
 

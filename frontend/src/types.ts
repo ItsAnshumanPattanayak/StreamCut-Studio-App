@@ -185,6 +185,7 @@ export interface JobStatus {
   enhancer_used?: string | null;
   quality_preset?: string | null;
   error?: string | null;
+  full_download_available?: boolean;
   logs: string[];
 }
 
@@ -220,6 +221,7 @@ export interface VerticalSubtitleConfig {
 }
 
 export interface VerticalRenderPayload {
+  allow_full_download?: boolean;
   url: string;
   start_time: string;
   end_mode: "timestamp" | "duration";

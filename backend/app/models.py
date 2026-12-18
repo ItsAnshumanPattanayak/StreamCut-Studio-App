@@ -489,7 +489,9 @@ class ParsePromptResponse(BaseModel):
 
 
 class RenderJobRequest(BaseModel):
-    url: str
+    url: str = ""
+    source_id: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{24}$")
+    allow_full_download: bool = Field(default=False, strict=True)
     edit_plan: EditPlan
     ai_mode: AIMode = "gemini"
     gemini_api_key: Optional[str] = None
@@ -522,6 +524,7 @@ class JobStatusResponse(BaseModel):
     enhancer_used: Optional[str] = None
     quality_preset: Optional[str] = None
     error: Optional[str] = None
+    full_download_available: bool = False
     logs: list[str] = Field(default_factory=list)
 
 
@@ -551,6 +554,7 @@ class VerticalSubtitleConfig(BaseModel):
 
 class VerticalRenderRequest(BaseModel):
     url: str
+    allow_full_download: bool = Field(default=False, strict=True)
     start_time: str
     end_mode: Literal["timestamp", "duration"] = "duration"
     end_time: Optional[str] = None

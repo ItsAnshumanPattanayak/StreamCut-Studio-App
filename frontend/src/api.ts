@@ -123,6 +123,8 @@ export async function downloadEnhancerBinaries(
 
 export async function startRenderJob(params: {
   url: string;
+  sourceId?: string;
+  allowFullDownload?: boolean;
   editPlan: EditPlan;
   aiMode: AIMode;
   geminiApiKey?: string;
@@ -140,6 +142,8 @@ export async function startRenderJob(params: {
     headers,
     body: JSON.stringify({
       url: params.url,
+      source_id: params.sourceId,
+      allow_full_download: params.allowFullDownload ?? false,
       edit_plan: params.editPlan,
       ai_mode: params.aiMode,
       transcribe_backend: params.transcribeBackend,

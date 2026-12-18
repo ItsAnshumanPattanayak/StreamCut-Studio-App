@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from .config import settings
 from .gaming_api import router as gaming_router
 from .ai_api import router as ai_router
+from .download_api import router as download_router
 from .services.credential_vault import credential_vault
 from .services.ai_catalog import model_catalog
 from .models import (
@@ -50,6 +51,7 @@ app = FastAPI(
 )
 app.include_router(gaming_router)
 app.include_router(ai_router)
+app.include_router(download_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -279,8 +281,15 @@ async def start_render(
     req: RenderJobRequest,
     x_gemini_api_key: Optional[str] = Header(default=None),
 ):
-    if not req.url.strip():
-        raise HTTPException(status_code=400, detail="YouTube livestream URL is required")
+    if req.source_id:
+        from .services.source_store import source_store
+        try:
+            if req.url.strip() or source_store.media_path(req.source_id) is None:
+                raise ValueError("Choose either a loaded local video or a YouTube link. Local files must finish uploading first.")
+        except ValueError as exc:
+            raise HTTPException(400, safe_error(exc)) from None
+    elif not req.url.strip():
+        raise HTTPException(status_code=400, detail="Load a local video or add a YouTube link first.")
 
     # Verify referenced tags exist before launching pipeline
     missing_tags: list[str] = []

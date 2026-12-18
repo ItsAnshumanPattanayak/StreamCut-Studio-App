@@ -155,6 +155,7 @@ export function VerticalShortsPanel({
 }: Props) {
   const [drafts, setDrafts] = useState<ClipDraft[]>(() => Array.from({ length: 10 }, newClip));
   const [clipCount, setClipCount] = useState(1);
+  const [fullDownloadApproved, setFullDownloadApproved] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [selectedClip, setSelectedClip] = useState(0);
   const draft = drafts[selectedClip];
@@ -183,7 +184,7 @@ export function VerticalShortsPanel({
     if (!allValid || !url.trim() || isRendering) return;
     setSubmitting(true);
     try { await onRenderVertical(drafts.slice(0, clipCount).map(clip => ({
-      url: url.trim(), start_time: clip.startTime.trim(), end_mode: clip.endMode,
+      url: url.trim(), allow_full_download: fullDownloadApproved === url.trim(), start_time: clip.startTime.trim(), end_mode: clip.endMode,
       end_time: clip.endMode === "timestamp" ? clip.endTime.trim() : undefined,
       duration_value: clip.endMode === "duration" ? clip.durationValue : undefined,
       duration_unit: clip.durationUnit, vertical_style: clip.verticalStyle, vertical_zoom: clip.verticalZoom,
@@ -220,6 +221,7 @@ export function VerticalShortsPanel({
 
   return (
     <div className="space-y-5">
+      <details className="studio-card"><summary className="text-sm font-medium">YouTube download options</summary><div className="mt-3 space-y-3"><p className="studio-help">If a section download fails, a normally available full source can be downloaded once and reused for local trimming. This may use substantial data, time and disk space. Restricted content will not be bypassed.</p><label className="studio-check"><input type="checkbox" checked={fullDownloadApproved === url.trim() && !!url.trim()} disabled={!url.trim() || isRendering} onChange={e => setFullDownloadApproved(e.target.checked ? url.trim() : null)} />I own this video or have permission, and approve full-video fallback for clips from this link if section downloading fails.</label>{batch?.clips.some(c => c.full_download_available) && <p className="text-sm text-amber-200">A section failed. You can approve this fallback and create the clips again, or edit your original file in Manual Editor.</p>}</div></details>
       <div className="rounded-xl border border-rose-500/25 bg-rose-500/5 p-5">
         <h2 className="text-xl font-bold">Turn your video into shorts</h2>
         <p className="mt-1 text-sm text-slate-400">Add a link, choose up to 10 clips, and set the times for each. Download them separately or together in one ZIP.</p>

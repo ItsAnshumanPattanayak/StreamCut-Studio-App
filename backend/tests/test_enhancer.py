@@ -42,7 +42,7 @@ def test_ytdlp_smart_60fps_selection():
     assert "-S" not in cmd_30
     assert "-S" in cmd_60
     idx = cmd_60.index("-S")
-    assert cmd_60[idx + 1] == "res:1080,fps:60,ext:mp4:m4a"
+    assert cmd_60[idx + 1] == "res:1080,fps:60,vext:mp4,aext:m4a"
 
 
 def test_enhancement_filters_and_render_order():
