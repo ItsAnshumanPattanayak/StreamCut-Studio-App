@@ -1,20 +1,24 @@
 from __future__ import annotations
 
+import asyncio
+import os
+import signal
 import uuid
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile, Request
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .config import settings
+from .config import DATA_DIR, FRONTEND_DIST_DIR, is_desktop_mode, settings
 from .gaming_api import router as gaming_router
 from .ai_api import router as ai_router
 from .download_api import router as download_router
+from .local_access import require_local_client
 from .services.credential_vault import credential_vault
 from .services.ai_catalog import model_catalog
 from .models import (
@@ -115,6 +119,9 @@ async def health_check():
         "ollama": ollama_info,
         "default_ollama_model": settings.ollama_model,
         "whisper_model": settings.whisper_model_size,
+        "desktop_mode": is_desktop_mode(),
+        "data_dir": str(DATA_DIR) if is_desktop_mode() else None,
+        "outputs_dir": str(settings.outputs_dir) if is_desktop_mode() else None,
     }
 
 
@@ -122,6 +129,19 @@ async def health_check():
 async def enhancer_health_endpoint():
     encoder = detect_video_encoder()
     return get_enhancer_health(encoder)
+
+
+@app.post("/api/desktop/shutdown", dependencies=[Depends(require_local_client)])
+async def desktop_shutdown():
+    if not is_desktop_mode():
+        raise HTTPException(status_code=403, detail="Shutdown endpoint is only active in desktop mode.")
+
+    async def _terminate():
+        await asyncio.sleep(0.15)
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    asyncio.create_task(_terminate())
+    return {"shutting_down": True}
 
 
 @app.post("/api/enhancer/download")
@@ -401,3 +421,22 @@ async def serve_output_video(filename: str, download: bool = Query(default=False
     if download:
         headers["Content-Disposition"] = f'attachment; filename="{safe_name}"'
     return FileResponse(path=str(target), media_type="video/mp4", headers=headers)
+
+
+if FRONTEND_DIST_DIR and FRONTEND_DIST_DIR.is_dir():
+    assets_dir = FRONTEND_DIST_DIR / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa(full_path: str):
+        if full_path.startswith("api/") or full_path == "api":
+            raise HTTPException(status_code=404, detail="API route not found")
+        if full_path:
+            candidate = (FRONTEND_DIST_DIR / full_path).resolve()
+            if str(candidate).startswith(str(FRONTEND_DIST_DIR.resolve())) and candidate.is_file():
+                return FileResponse(path=str(candidate))
+        index_file = FRONTEND_DIST_DIR / "index.html"
+        if index_file.is_file():
+            return FileResponse(path=str(index_file))
+        raise HTTPException(status_code=404, detail="Frontend bundle not found")

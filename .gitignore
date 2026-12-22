@@ -33,6 +33,9 @@ ai-settings.json
 # JavaScript dependencies and generated builds (keep package-lock.json)
 node_modules/
 dist/
+dist-electron/
+staged/
+release-artifacts/
 build/
 .vite/
 .cache/
@@ -115,6 +118,10 @@ tmp/
 !/backend/bin/shaders/
 /backend/bin/shaders/*
 !/backend/bin/shaders/streamcut_enhance.glsl
+/desktop/assets/*.png
+!/desktop/assets/icon.png
+!/desktop/assets/icon.ico
+StreamCutData/
 models/
 model-cache/
 .ollama/

@@ -8,7 +8,7 @@ from typing import Callable, Optional
 from google import genai
 
 from ..config import settings
-from .processes import safe_error
+from .processes import safe_error, windows_subprocess_kwargs
 from .credential_vault import credential_vault
 from ..models import AIMode, SubtitleWindow
 from .ass_generator import WordTimestamp
@@ -44,7 +44,7 @@ def _extract_audio_slice(
         "pcm_s16le",
         str(out_wav),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True, **windows_subprocess_kwargs())
     if proc.returncode != 0 or not out_wav.exists():
         raise RuntimeError(f"Audio slice extraction failed: {proc.stderr[-500:]}")
     return out_wav

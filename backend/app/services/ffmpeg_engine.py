@@ -28,6 +28,7 @@ from .enhancer import (
     resolve_effective_tier,
     run_deep_ai_piped_upscale_sync,
 )
+from .processes import windows_subprocess_kwargs
 
 
 TARGET_WIDTH = 1920
@@ -93,6 +94,7 @@ def detect_video_encoder(prefer_nvenc: Optional[bool] = None, force_refresh: boo
                 capture_output=True,
                 text=True,
                 timeout=10,
+                **windows_subprocess_kwargs(),
             )
             if enc_list.returncode == 0 and "h264_nvenc" in enc_list.stdout:
                 probe_enc = subprocess.run(
@@ -112,6 +114,7 @@ def detect_video_encoder(prefer_nvenc: Optional[bool] = None, force_refresh: boo
                     capture_output=True,
                     text=True,
                     timeout=15,
+                    **windows_subprocess_kwargs(),
                 )
                 if probe_enc.returncode == 0:
                     chosen = "h264_nvenc"
@@ -135,7 +138,7 @@ def probe_media(path: Path) -> MediaInfo:
         "-show_streams",
         str(path),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30, **windows_subprocess_kwargs())
     if proc.returncode != 0:
         raise RuntimeError(f"ffprobe failed on {path.name}: {proc.stderr.strip()}")
 
@@ -753,6 +756,7 @@ def run_ffmpeg_with_progress_sync(
         text=True,
         encoding="utf-8",
         errors="replace",
+        **windows_subprocess_kwargs(),
     )
 
     tail_logs: list[str] = []

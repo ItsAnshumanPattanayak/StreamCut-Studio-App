@@ -2,7 +2,16 @@
 import asyncio
 import ipaddress
 import re
+import subprocess
+import sys
 from ..config import settings
+
+
+def windows_subprocess_kwargs() -> dict:
+    """Suppress console window popups for child processes on Windows."""
+    if sys.platform == "win32":
+        return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
+    return {}
 
 
 def safe_error(exc: Exception) -> str:
@@ -30,7 +39,12 @@ def safe_error(exc: Exception) -> str:
 
 
 async def run_process(*cmd: str, timeout: float = 600) -> tuple[bytes, bytes]:
-    proc = await asyncio.create_subprocess_exec(*map(str, cmd), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    proc = await asyncio.create_subprocess_exec(
+        *map(str, cmd),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        **windows_subprocess_kwargs(),
+    )
     try:
         stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout)
         if proc.returncode:

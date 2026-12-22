@@ -13,13 +13,15 @@ from typing import Callable, Optional
 
 import httpx
 
-from ..config import ROOT_DIR
+from ..config import BUNDLED_BIN_DIR, ROOT_DIR, WRITABLE_BIN_DIR
 from ..models import EnhancerHealth, EnhancerTier, OutputQualityPreset
+from .processes import windows_subprocess_kwargs
 
 
-BIN_DIR = ROOT_DIR / "bin"
+BIN_DIR = WRITABLE_BIN_DIR
 SHADERS_DIR = BIN_DIR / "shaders"
-BUNDLED_SHADER_PATH = SHADERS_DIR / "streamcut_enhance.glsl"
+BUNDLED_SHADERS_DIR = BUNDLED_BIN_DIR / "shaders"
+BUNDLED_SHADER_PATH = BUNDLED_SHADERS_DIR / "streamcut_enhance.glsl"
 FSRCNNX_SHADER_PATH = SHADERS_DIR / "FSRCNNX_x2_8-0-4-1.glsl"
 
 _VULKAN_LIBPLACEBO_CACHE: Optional[bool] = None
@@ -77,6 +79,7 @@ def detect_vulkan_libplacebo(force_refresh: bool = False) -> bool:
             capture_output=True,
             text=True,
             timeout=10,
+            **windows_subprocess_kwargs(),
         )
         if flt.returncode == 0 and "libplacebo" in flt.stdout:
             probe = subprocess.run(
@@ -99,6 +102,7 @@ def detect_vulkan_libplacebo(force_refresh: bool = False) -> bool:
                 capture_output=True,
                 text=True,
                 timeout=15,
+                **windows_subprocess_kwargs(),
             )
             ok = probe.returncode == 0
     except Exception:
@@ -109,19 +113,18 @@ def detect_vulkan_libplacebo(force_refresh: bool = False) -> bool:
 
 
 def find_enhancer_binary(binary_name: str) -> Optional[Path]:
-    """Locate binary in backend/bin (including nested folders) or system PATH."""
+    """Locate binary in writable data/bin, bundled bin, or system PATH."""
     BIN_DIR.mkdir(parents=True, exist_ok=True)
     suffix = ".exe" if platform.system() == "Windows" else ""
-    candidates = [
-        BIN_DIR / f"{binary_name}{suffix}",
-        BIN_DIR / binary_name / f"{binary_name}{suffix}",
-    ]
-    for c in candidates:
-        if c.is_file():
-            return c
-    for p in BIN_DIR.rglob(f"{binary_name}{suffix}"):
-        if p.is_file():
-            return p
+    for base in (BIN_DIR, BUNDLED_BIN_DIR):
+        if not base.exists():
+            continue
+        for c in (base / f"{binary_name}{suffix}", base / binary_name / f"{binary_name}{suffix}"):
+            if c.is_file():
+                return c
+        for p in base.rglob(f"{binary_name}{suffix}"):
+            if p.is_file():
+                return p
     found = shutil.which(binary_name)
     return Path(found) if found else None
 
@@ -129,6 +132,8 @@ def find_enhancer_binary(binary_name: str) -> Optional[Path]:
 def get_active_shader_path() -> Optional[Path]:
     if FSRCNNX_SHADER_PATH.is_file():
         return FSRCNNX_SHADER_PATH
+    if (SHADERS_DIR / "streamcut_enhance.glsl").is_file():
+        return SHADERS_DIR / "streamcut_enhance.glsl"
     if BUNDLED_SHADER_PATH.is_file():
         return BUNDLED_SHADER_PATH
     return None
@@ -259,7 +264,7 @@ def run_deep_ai_piped_upscale_sync(
             "-of", "json", str(input_video),
         ]
         import json
-        p_out = json.loads(subprocess.check_output(probe_cmd, text=True))
+        p_out = json.loads(subprocess.check_output(probe_cmd, text=True, **windows_subprocess_kwargs()))
         st = p_out["streams"][0]
         src_w, src_h = int(st["width"]), int(st["height"])
         up_w, up_h = src_w * scale_factor, src_h * scale_factor
@@ -282,7 +287,7 @@ def run_deep_ai_piped_upscale_sync(
             "-c:a", "copy",
             str(output_video),
         ]
-        enc_proc = subprocess.Popen(ffmpeg_in_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        enc_proc = subprocess.Popen(ffmpeg_in_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, **windows_subprocess_kwargs())
 
         # Decode input video stream frame-by-frame as raw RGB24 bytes from FFmpeg stdout
         dec_cmd = [
@@ -292,7 +297,7 @@ def run_deep_ai_piped_upscale_sync(
             "-pix_fmt", "rgb24",
             "pipe:1",
         ]
-        dec_proc = subprocess.Popen(dec_cmd, stdout=subprocess.PIPE)
+        dec_proc = subprocess.Popen(dec_cmd, stdout=subprocess.PIPE, **windows_subprocess_kwargs())
 
         frame_bytes = src_w * src_h * 3
         up_frame_bytes = up_w * up_h * 3
@@ -322,6 +327,7 @@ def run_deep_ai_piped_upscale_sync(
                 subprocess.run(
                     ["ffmpeg", "-y", "-v", "quiet", "-i", str(ppm_f), str(png_f)],
                     check=True,
+                    **windows_subprocess_kwargs(),
                 )
                 ppm_f.unlink(missing_ok=True)
 
@@ -335,7 +341,7 @@ def run_deep_ai_piped_upscale_sync(
             ]
             if model_dir.exists():
                 esr_cmd.extend(["-m", str(model_dir)])
-            subprocess.run(esr_cmd, check=True, capture_output=True)
+            subprocess.run(esr_cmd, check=True, capture_output=True, **windows_subprocess_kwargs())
 
             frame_dir = out_batch_dir
             if rife_bin is not None:
@@ -345,6 +351,7 @@ def run_deep_ai_piped_upscale_sync(
                     [str(rife_bin), "-i", str(out_batch_dir), "-o", str(rife_dir)],
                     check=True,
                     capture_output=True,
+                    **windows_subprocess_kwargs(),
                 )
                 frame_dir = rife_dir
 
@@ -361,6 +368,7 @@ def run_deep_ai_piped_upscale_sync(
                 ],
                 capture_output=True,
                 check=True,
+                **windows_subprocess_kwargs(),
             )
             enc_proc.stdin.write(pipe_dec.stdout)
             batch_idx += 1

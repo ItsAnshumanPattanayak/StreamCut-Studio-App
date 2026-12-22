@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 import uuid
 from ..config import settings
 from ..models import VideoMetadata, format_timestamp
-from .processes import safe_error, run_process
+from .processes import safe_error, run_process, windows_subprocess_kwargs
 
 _PROGRESS_RE = re.compile(r'(?:\[download\]\s+|download:\s*)(\d+(?:\.\d+)?)%')
 
@@ -35,8 +35,9 @@ def validate_youtube_url(url):
 
 def downloader_command():
     # The backend package is authoritative; an unrelated system executable is never used.
-    cmd = [sys.executable, '-m', 'yt_dlp', '--ignore-config', '--no-playlist', '--no-geo-bypass',
-           '--socket-timeout', '20', '--retries', '1', '--fragment-retries', '1', '--extractor-retries', '1']
+    base = [sys.executable, '--yt-dlp'] if getattr(sys, 'frozen', False) else [sys.executable, '-m', 'yt_dlp']
+    cmd = base + ['--ignore-config', '--no-playlist', '--no-geo-bypass',
+                  '--socket-timeout', '20', '--retries', '1', '--fragment-retries', '1', '--extractor-retries', '1']
     if node := shutil.which('node'):
         cmd += ['--js-runtimes', 'node:'+node]
     if ffmpeg := shutil.which('ffmpeg'):
@@ -63,7 +64,11 @@ def _run_ytdlp_json(url):
     url = validate_youtube_url(url)
     for attempt in range(2):
         try:
-            proc = subprocess.run(downloader_command()+['--dump-single-json', '--skip-download', '--', url], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90)
+            proc = subprocess.run(
+                downloader_command()+['--dump-single-json', '--skip-download', '--', url],
+                capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90,
+                **windows_subprocess_kwargs(),
+            )
         except subprocess.TimeoutExpired:
             error = download_error('Metadata extraction timed out')
         else:
@@ -106,14 +111,21 @@ async def _kill_download(proc):
     if proc.returncode is not None:
         return
     if sys.platform == 'win32':
-        killer = await asyncio.create_subprocess_exec('taskkill', '/PID', str(proc.pid), '/T', '/F', stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        killer = await asyncio.create_subprocess_exec(
+            'taskkill', '/PID', str(proc.pid), '/T', '/F',
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            **windows_subprocess_kwargs(),
+        )
         await killer.wait()
     else:
         proc.kill()
     await proc.wait()
 
 async def _download_attempt(cmd, progress_callback=None, expected_duration=None, section=False):
-    proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    proc = await asyncio.create_subprocess_exec(
+        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        **windows_subprocess_kwargs(),
+    )
     lines = deque(maxlen=30)
     def consume(line):
         line = line.strip()

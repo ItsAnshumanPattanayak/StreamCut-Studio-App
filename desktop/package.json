@@ -1,0 +1,78 @@
+{
+  "name": "streamcut-studio-desktop",
+  "version": "1.0.0",
+  "description": "StreamCut Studio — Windows Desktop Application for AI Livestream Editing",
+  "main": "electron/main.cjs",
+  "author": "Anshuman Pattanayak",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.anshumanpattanayak.streamcutstudio",
+    "productName": "StreamCut Studio",
+    "copyright": "Copyright © 2026 Anshuman Pattanayak",
+    "asar": true,
+    "directories": {
+      "output": "dist-electron",
+      "buildResources": "assets"
+    },
+    "files": [
+      "electron/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "staged/backend",
+        "to": "backend"
+      },
+      {
+        "from": "staged/frontend",
+        "to": "frontend"
+      },
+      {
+        "from": "staged/bin",
+        "to": "bin"
+      },
+      {
+        "from": "staged/licenses",
+        "to": "licenses"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "StreamCutStudio-v${version}-Windows-${arch}-Setup.${ext}",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "StreamCut Studio",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "uninstallDisplayName": "StreamCut Studio",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

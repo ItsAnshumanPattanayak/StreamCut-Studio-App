@@ -8,6 +8,48 @@ Turn YouTube livestreams and local gameplay recordings into cinematic videos, ac
 
 **Repository:** [StreamCut-Studio-App](https://github.com/ItsAnshumanPattanayak/StreamCut-Studio-App)
 
+## Windows Desktop Edition (v1.0.0)
+
+StreamCut Studio is distributed as a standalone **Windows 10/11 x64** desktop application with **no manual Python, Node.js, or FFmpeg installation required**.
+
+### Download & Install
+Download the latest release from [GitHub Releases](https://github.com/ItsAnshumanPattanayak/StreamCut-Studio-App/releases):
+
+1. **Standard Installer (`StreamCutStudio-v1.0.0-Windows-x64-Setup.exe`)**:
+   - Run the installer, choose your install folder, and create Start Menu and Desktop shortcuts.
+   - Launch **StreamCut Studio** from the Start Menu or Desktop shortcut.
+   - Uninstall anytime via **Windows Settings → Apps → Installed apps** (user settings, saved OS credentials, and exported videos are preserved).
+2. **Portable Edition (`StreamCutStudio-v1.0.0-Windows-x64-Portable.zip`)**:
+   - Extract the ZIP archive anywhere (e.g., `D:\Apps\StreamCutStudio`).
+   - Run `StreamCut Studio.exe` directly—no installation required.
+   - Because `portable.mode` is included, settings, caches, and rendered exports are stored in a local `StreamCutData\` folder next to the executable.
+3. **Verify Checksum (Optional)**:
+   ```powershell
+   Get-FileHash .\StreamCutStudio-v1.0.0-Windows-x64-Setup.exe -Algorithm SHA256
+   ```
+   Compare with `SHA256SUMS.txt` attached to the release.
+
+> **Windows SmartScreen Notice:** The v1.0.0 release is unsigned. When running the installer or portable executable for the first time, Windows Defender SmartScreen may display *"Windows protected your PC"*. Click **More info → Run anyway** if you downloaded the file directly from the official GitHub release and verified `SHA256SUMS.txt`.
+
+### Desktop System Requirements
+- **OS:** Windows 10 (64-bit) or Windows 11 (64-bit)
+- **CPU:** Modern x64 processor (4+ cores recommended for CPU encoding / Whisper transcription)
+- **RAM:** 8 GB minimum (16 GB+ recommended for 1440p/4K exports and AI analysis)
+- **GPU (Optional):** NVIDIA GeForce GTX 10-series or newer with updated drivers for `h264_nvenc` hardware encoding and CUDA-accelerated `faster-whisper`; Vulkan-compatible GPU for `Neural Shader` (`libplacebo`)
+- **Disk Space:** ~1.5 GB for the application + free workspace for downloaded source clips and exported MP4s
+- **Bundled Tools:** Python backend runtime, `yt-dlp` + `yt-dlp-ejs`, Node.js runtime, `ffmpeg.exe`, and `ffprobe.exe` are bundled inside the app (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+
+### Persistent Data & Credentials (Desktop)
+- **API Keys:** Saved privately in **Windows Credential Manager** under the stable `StreamCutStudio/desktop` namespace so your keys survive app updates.
+- **Settings & Exports:** Stored in `%LOCALAPPDATA%\StreamCut Studio\data\storage\` (Installer) or `<portable folder>\StreamCutData\storage\` (Portable). Use **File → Open Exports Folder** or **File → Open App Data & Logs Folder** from the app menu.
+
+### Building the Windows Desktop Release from Source
+Prerequisites for developers building installers locally: Python 3.11+, Node.js 22+, FFmpeg/ffprobe on `PATH`, and `desktop/` npm packages installed (`cd desktop && npm ci`).
+```powershell
+.\desktop\scripts\build_desktop.ps1 -Version "1.0.0"
+```
+This outputs `StreamCutStudio-v1.0.0-Windows-x64-Setup.exe`, `StreamCutStudio-v1.0.0-Windows-x64-Portable.zip`, and `SHA256SUMS.txt` into `release-artifacts/`. Future releases are also automated via GitHub Actions (`.github/workflows/release-windows.yml`) whenever a `v*.*.*` tag is pushed.
+
 ## Key features
 
 - **Private in-app AI Settings:** enter, show/hide, save or remove a provider key. Windows Credential Manager holds saved keys; the frontend receives a fixed mask and status. Each provider remembers a separate key and last saved model.

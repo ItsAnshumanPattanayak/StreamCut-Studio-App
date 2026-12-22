@@ -8,7 +8,7 @@ import os
 import sys
 import threading
 
-from ..config import ROOT_DIR, settings
+from ..config import ROOT_DIR, is_desktop_mode, settings
 
 PROVIDERS = ("gemini", "openrouter", "openai", "ollama")
 _seen_secrets: set[str] = set()
@@ -110,7 +110,11 @@ class KeyringBackend:
 class CredentialVault:
     def __init__(self):
         self.backend = None
-        self.namespace = "StreamCutStudio/" + hashlib.sha256(str(ROOT_DIR.resolve()).encode()).hexdigest()[:16]
+        if is_desktop_mode():
+            # Stable namespace across application updates in desktop/portable mode.
+            self.namespace = "StreamCutStudio/desktop"
+        else:
+            self.namespace = "StreamCutStudio/" + hashlib.sha256(str(ROOT_DIR.resolve()).encode()).hexdigest()[:16]
 
     def _backend(self):
         if self.backend is None:
